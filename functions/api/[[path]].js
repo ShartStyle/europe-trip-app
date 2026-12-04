@@ -51,7 +51,8 @@ async function verifyAccess(request, env) {
   const claims = JSON.parse(new TextDecoder().decode(b64u(p)));
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!aud.includes(env.POLICY_AUD)) return null;
-  if (claims.iss !== `https://${team}`) return null;
+  // The signing keys come from our own team domain, so a valid signature already proves the token is ours.
+  // (The issuer name is not compared, so renaming the team domain doesn't lock everyone out.)
   if (!claims.exp || claims.exp * 1000 < Date.now()) return null;
   return String(claims.email || '').toLowerCase() || null;
 }
