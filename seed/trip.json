@@ -1,0 +1,769 @@
+{
+ "updated": "2026-12-04",
+ "trip": {
+  "name": "Europe 2027",
+  "start": "2027-03-03",
+  "end": "2027-03-16",
+  "travelers": [
+   "Jen",
+   "Charles",
+   "Jocelyn",
+   "Caitlin"
+  ],
+  "homeLabel": "Little Rock",
+  "homeTz": "America/Chicago",
+  "editorsNote": "Jen and Charles can edit. The girls can view."
+ },
+ "stops": [
+  {
+   "id": "paris",
+   "n": 1,
+   "city": "Paris",
+   "country": "FR",
+   "tz": "Europe/Paris",
+   "start": "2027-03-04",
+   "end": "2027-03-07",
+   "status": "booked",
+   "meet": "",
+   "stay": {
+    "name": "Chemin Vert apartment",
+    "area": "11th arrondissement, near Chemin Vert metro",
+    "address": "",
+    "checkIn": "",
+    "checkOut": "",
+    "conf": "",
+    "booked": "Booking.com via Rakuten",
+    "cost": "$576.97 on Venture, charged Feb 28",
+    "cancel": "Free cancellation until Mar 3",
+    "payAtDoor": "",
+    "features": "Bedroom plus sofa bed, washer. Holds bags from 11 AM",
+    "wifi": "",
+    "wifiPass": "",
+    "doorCode": "",
+    "hostPhone": ""
+   },
+   "doing": [
+    "Eiffel Tower",
+    "Seine cruise",
+    "Palace of Versailles",
+    "Notre-Dame and the area around it",
+    "Paris Catacombs",
+    "Montmartre",
+    "Oval Room, BnF Richelieu"
+   ],
+   "maybe": [
+    "Provins day trip"
+   ],
+   "skip": [],
+   "legs": [
+    {
+     "label": "Getting there · Thu, Mar 4",
+     "steps": [
+      {
+       "kind": "plane",
+       "title": "Land at Paris CDG",
+       "note": "Air France AF67 · 9:35 AM",
+       "address": "",
+       "driver": false
+      },
+      {
+       "kind": "walk",
+       "title": "Customs, then follow the Taxi signs",
+       "note": "Use the official taxi line only",
+       "address": "",
+       "driver": false
+      },
+      {
+       "kind": "taxi",
+       "title": "Taxi to the apartment",
+       "note": "Chemin Vert apartment",
+       "address": "",
+       "driver": true
+      },
+      {
+       "kind": "home",
+       "title": "Drop bags at the apartment",
+       "note": "Holds bags from 11 AM",
+       "address": "",
+       "driver": false
+      }
+     ]
+    },
+    {
+     "label": "Leaving · Sun, Mar 7",
+     "steps": [
+      {
+       "kind": "taxi",
+       "title": "Apartment to the train station",
+       "note": "Likely Gare de Lyon. Confirm on the tickets",
+       "address": "",
+       "driver": true
+      },
+      {
+       "kind": "train",
+       "title": "Train to Täsch",
+       "note": "Not on sale yet",
+       "address": "",
+       "driver": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zermatt",
+   "n": 2,
+   "city": "Zermatt",
+   "country": "CH",
+   "tz": "Europe/Zurich",
+   "start": "2027-03-07",
+   "end": "2027-03-09",
+   "status": "booked",
+   "meet": "",
+   "stay": {
+    "name": "Alpine Retreat apartment",
+    "area": "Täsch, one shuttle stop from Zermatt",
+    "address": "",
+    "checkIn": "",
+    "checkOut": "",
+    "conf": "6975619205",
+    "booked": "Booking.com via Rakuten",
+    "cost": "About $598 on Venture, charged Feb 25–26",
+    "cancel": "Free cancellation until Feb 28",
+    "payAtDoor": "About $68 city tax",
+    "features": "Two bathrooms, kitchen, washer. Shuttle train to Zermatt every 20 min",
+    "wifi": "",
+    "wifiPass": "",
+    "doorCode": "",
+    "hostPhone": ""
+   },
+   "doing": [
+    "Matterhorn views",
+    "ACOTAR Velaris inspiration spot"
+   ],
+   "maybe": [
+    "Kids' ski lesson",
+    "Sledding"
+   ],
+   "skip": [],
+   "legs": [
+    {
+     "label": "Getting there · Sun, Mar 7",
+     "steps": [
+      {
+       "kind": "train",
+       "title": "Arrive at Täsch station",
+       "note": "",
+       "address": "",
+       "driver": false
+      },
+      {
+       "kind": "walk",
+       "title": "Walk to the apartment",
+       "note": "Alpine Retreat",
+       "address": "",
+       "driver": false
+      }
+     ]
+    },
+    {
+     "label": "Leaving · Tue, Mar 9",
+     "steps": [
+      {
+       "kind": "walk",
+       "title": "Walk to Täsch station",
+       "note": "",
+       "address": "",
+       "driver": false
+      },
+      {
+       "kind": "train",
+       "title": "Train to Milan",
+       "note": "About 4 hrs",
+       "address": "",
+       "driver": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "milan",
+   "n": 3,
+   "city": "Milan",
+   "country": "IT",
+   "tz": "Europe/Rome",
+   "start": "2027-03-09",
+   "end": "2027-03-10",
+   "status": "to_book",
+   "meet": "",
+   "stay": null,
+   "estimate": "About $175",
+   "doing": [
+    "Duomo di Milano",
+    "Lunch in the Galleria Vittorio Emanuele II",
+    "Brera",
+    "Navigli canals"
+   ],
+   "maybe": [
+    "A library"
+   ],
+   "skip": [
+    "The Last Supper",
+    "Lake Como"
+   ],
+   "legs": []
+  },
+  {
+   "id": "verona",
+   "n": 4,
+   "city": "Verona",
+   "country": "IT",
+   "tz": "Europe/Rome",
+   "start": "2027-03-10",
+   "end": "2027-03-11",
+   "status": "to_book",
+   "meet": "",
+   "stay": null,
+   "estimate": "About $150",
+   "doing": [
+    "Piazza delle Erbe",
+    "Castelvecchio and its bridge",
+    "Castel San Pietro viewpoint"
+   ],
+   "maybe": [
+    "Verona Arena",
+    "Short wine tour"
+   ],
+   "skip": [
+    "Juliet's House"
+   ],
+   "legs": []
+  },
+  {
+   "id": "venice",
+   "n": 5,
+   "city": "Venice",
+   "country": "IT",
+   "tz": "Europe/Rome",
+   "start": "2027-03-11",
+   "end": "2027-03-13",
+   "status": "booked",
+   "meet": "",
+   "stay": {
+    "name": "voco Venice Mestre",
+    "area": "Mestre, mainland side. Short bus or train into Venice",
+    "address": "",
+    "checkIn": "",
+    "checkOut": "",
+    "conf": "Chase Travel trip 1033091719",
+    "booked": "Chase Travel (IHG hotel)",
+    "cost": "$534.58 on Sapphire Reserve, already charged",
+    "cancel": "Free cancellation until Mar 10",
+    "payAtDoor": "",
+    "features": "Uses the Reserve's $250 hotel credit",
+    "wifi": "",
+    "wifiPass": "",
+    "doorCode": "",
+    "hostPhone": ""
+   },
+   "doing": [
+    "Gondola ride",
+    "St. Mark's Square",
+    "Rialto Bridge",
+    "Burano",
+    "Vaporetto ride"
+   ],
+   "maybe": [
+    "St. Mark's Basilica"
+   ],
+   "skip": [
+    "Doge's Palace",
+    "Glassblowing"
+   ],
+   "legs": []
+  },
+  {
+   "id": "rome",
+   "n": 6,
+   "city": "Rome",
+   "country": "IT",
+   "tz": "Europe/Rome",
+   "start": "2027-03-13",
+   "end": "2027-03-16",
+   "status": "to_book",
+   "meet": "",
+   "stay": null,
+   "estimate": "About $750. Book after the flight home",
+   "doing": [
+    "Colosseum",
+    "Trevi Fountain",
+    "Piazza Navona",
+    "Trastevere"
+   ],
+   "maybe": [
+    "Vatican Museums and Sistine Chapel",
+    "St. Peter's Basilica",
+    "Pantheon",
+    "Castel Sant'Angelo",
+    "Angelica Library"
+   ],
+   "skip": [
+    "Roman Forum",
+    "Catacombs",
+    "Baths of Caracalla",
+    "Pasta class"
+   ],
+   "legs": []
+  },
+  {
+   "id": "atlanta",
+   "n": 7,
+   "city": "Atlanta",
+   "country": "US",
+   "tz": "America/New_York",
+   "start": "2027-03-16",
+   "end": "2027-03-17",
+   "status": "to_book",
+   "meet": "",
+   "stay": null,
+   "estimate": "Maybe one night after customs",
+   "doing": [],
+   "maybe": [],
+   "skip": [],
+   "legs": []
+  }
+ ],
+ "days": [
+  {
+   "date": "2027-03-03",
+   "stop": null,
+   "title": "Travel day",
+   "headsUp": [
+    "Little Rock to Chicago is a separate ticket. Leave a good buffer"
+   ],
+   "plan": [
+    {
+     "when": "Morning",
+     "title": "Fly Little Rock → Chicago",
+     "note": "Not booked yet",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    },
+    {
+     "when": "6:25 PM",
+     "title": "Air France AF67 to Paris",
+     "note": "Overnight. Lands 9:35 AM",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-04",
+   "stop": "paris",
+   "headsUp": [
+    "The apartment holds bags from 11 AM"
+   ],
+   "plan": [
+    {
+     "when": "9:35 AM",
+     "title": "Land at Paris CDG",
+     "note": "",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    },
+    {
+     "when": "11 AM on",
+     "title": "Drop bags at the apartment",
+     "note": "",
+     "place": "",
+     "address": "",
+     "mapQuery": "Chemin Vert metro Paris"
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-05",
+   "stop": "paris",
+   "headsUp": [],
+   "plan": [],
+   "planB": []
+  },
+  {
+   "date": "2027-03-06",
+   "stop": "paris",
+   "headsUp": [],
+   "plan": [],
+   "planB": []
+  },
+  {
+   "date": "2027-03-07",
+   "stop": "zermatt",
+   "headsUp": [
+    "Long train day"
+   ],
+   "plan": [
+    {
+     "when": "All day",
+     "title": "Train Paris → Täsch",
+     "note": "Not on sale yet",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-08",
+   "stop": "zermatt",
+   "headsUp": [
+    "Matterhorn views are from Zermatt, not Täsch"
+   ],
+   "plan": [
+    {
+     "when": "Morning",
+     "title": "Kids' ski lesson (maybe)",
+     "note": "Sledding is the cheaper option",
+     "place": "",
+     "address": "",
+     "mapQuery": "ski school Zermatt"
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-09",
+   "stop": "milan",
+   "headsUp": [],
+   "plan": [
+    {
+     "when": "Morning",
+     "title": "Train Täsch → Milan",
+     "note": "About 4 hrs",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-10",
+   "stop": "verona",
+   "headsUp": [],
+   "plan": [
+    {
+     "when": "Midday",
+     "title": "Train Milan → Verona",
+     "note": "About 1 hr 15 min",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-11",
+   "stop": "venice",
+   "headsUp": [],
+   "plan": [
+    {
+     "when": "Midday",
+     "title": "Train Verona → Venice Mestre",
+     "note": "About 1 hr 15 min",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-12",
+   "stop": "venice",
+   "headsUp": [],
+   "plan": [],
+   "planB": []
+  },
+  {
+   "date": "2027-03-13",
+   "stop": "rome",
+   "headsUp": [],
+   "plan": [
+    {
+     "when": "Morning",
+     "title": "Train Venice → Rome",
+     "note": "About 4 hrs",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  },
+  {
+   "date": "2027-03-14",
+   "stop": "rome",
+   "headsUp": [
+    "The Vatican Museums are closed on Sundays"
+   ],
+   "plan": [],
+   "planB": []
+  },
+  {
+   "date": "2027-03-15",
+   "stop": "rome",
+   "headsUp": [],
+   "plan": [],
+   "planB": []
+  },
+  {
+   "date": "2027-03-16",
+   "stop": "atlanta",
+   "title": "Flying home",
+   "headsUp": [
+    "Atlanta to Little Rock is a separate ticket. Customs takes time"
+   ],
+   "plan": [
+    {
+     "when": "Morning",
+     "title": "Rome → Atlanta",
+     "note": "One stop in Paris or Amsterdam. Book Dec 7",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    },
+    {
+     "when": "6:40 PM",
+     "title": "Land in Atlanta, clear customs",
+     "note": "Maybe stay the night",
+     "place": "",
+     "address": "",
+     "mapQuery": ""
+    }
+   ],
+   "planB": []
+  }
+ ],
+ "tickets": [
+  {
+   "date": "2027-03-03",
+   "title": "Little Rock → Chicago",
+   "time": "Morning",
+   "ref": "",
+   "where": "United or Delta award with Chase points",
+   "status": "to_book"
+  },
+  {
+   "date": "2027-03-03",
+   "title": "Air France AF67 · Chicago → Paris",
+   "time": "6:25 PM",
+   "ref": "CNIYBI",
+   "where": "Air France app. Passports and Global Entry already added",
+   "status": "booked"
+  },
+  {
+   "date": null,
+   "title": "Paris Catacombs",
+   "time": "",
+   "ref": "",
+   "where": "On sale about 7 days ahead",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-07",
+   "title": "Train Paris → Täsch",
+   "time": "",
+   "ref": "",
+   "where": "Book closer to the trip",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-09",
+   "title": "Train Täsch → Milan",
+   "time": "",
+   "ref": "",
+   "where": "Book closer to the trip",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-10",
+   "title": "Train Milan → Verona",
+   "time": "",
+   "ref": "",
+   "where": "Book closer to the trip",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-11",
+   "title": "Train Verona → Venice",
+   "time": "",
+   "ref": "",
+   "where": "Book closer to the trip",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-13",
+   "title": "Train Venice → Rome",
+   "time": "",
+   "ref": "",
+   "where": "Book closer to the trip",
+   "status": "not_yet"
+  },
+  {
+   "date": null,
+   "title": "Colosseum",
+   "time": "",
+   "ref": "",
+   "where": "On sale about 30 days ahead",
+   "status": "not_yet"
+  },
+  {
+   "date": "2027-03-16",
+   "title": "Rome → Atlanta",
+   "time": "",
+   "ref": "",
+   "where": "Virgin Atlantic award, Jen's account",
+   "status": "to_book"
+  },
+  {
+   "date": "2027-03-16",
+   "title": "Atlanta → Little Rock",
+   "time": "",
+   "ref": "",
+   "where": "United or Delta award with Chase points",
+   "status": "to_book"
+  }
+ ],
+ "deadlines": [
+  {
+   "date": "2026-12-07",
+   "text": "Chase points post. Check Rome → Atlanta still shows 48,000 Virgin points, then transfer about 35,000 and book",
+   "done": false
+  },
+  {
+   "date": "2026-12-30",
+   "text": "Chase 40% transfer bonus to Virgin ends",
+   "done": false
+  },
+  {
+   "date": "2026-12-31",
+   "text": "Decide whether any 2026 Edit hotel credit can be used",
+   "done": false
+  },
+  {
+   "date": "2027-02-12",
+   "text": "Colosseum tickets open (about 30 days ahead)",
+   "done": false
+  },
+  {
+   "date": "2027-02-17",
+   "text": "Set up eSIMs and final checks",
+   "done": false
+  },
+  {
+   "date": "2027-02-26",
+   "text": "Paris Catacombs tickets open (about 7 days ahead)",
+   "done": false
+  },
+  {
+   "date": "2027-02-28",
+   "text": "Zermatt free cancellation ends",
+   "done": false
+  },
+  {
+   "date": "2027-03-03",
+   "text": "Paris free cancellation ends",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Book Little Rock → Chicago and Atlanta → Little Rock",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Book Jen's mom's flights",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Book Milan, Verona and Rome hotels",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Buy travel insurance after the flight home is booked",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Book dog boarding",
+   "done": false
+  },
+  {
+   "date": null,
+   "text": "Book trains when they go on sale",
+   "done": false
+  }
+ ],
+ "cardTips": [
+  {
+   "k": "Everyday",
+   "v": "Capital One Venture. No foreign fees, 2x miles"
+  },
+  {
+   "k": "Travel bookings",
+   "v": "Sapphire Reserve, for delay and cancellation coverage"
+  },
+  {
+   "k": "Card machine asks?",
+   "v": "Always pay in euros or francs, never dollars"
+  }
+ ],
+ "contacts": [
+  {
+   "label": "Charles",
+   "phone": ""
+  },
+  {
+   "label": "Jen",
+   "phone": ""
+  },
+  {
+   "label": "Grandma (watching the pets)",
+   "phone": ""
+  },
+  {
+   "label": "Dog boarding",
+   "phone": ""
+  },
+  {
+   "label": "U.S. Embassy Paris",
+   "phone": ""
+  },
+  {
+   "label": "U.S. Embassy Bern",
+   "phone": ""
+  },
+  {
+   "label": "U.S. Embassy Rome",
+   "phone": ""
+  },
+  {
+   "label": "Travel insurance claims",
+   "phone": ""
+  }
+ ],
+ "packing": [],
+ "journal": [],
+ "changeLog": []
+}

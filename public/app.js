@@ -1,0 +1,634 @@
+// Europe Trip 2027 — family trip app. Plain JS, no build step.
+{
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const fmt = (s, o) => s ? pd(s).toLocaleDateString('en-US', o || {weekday:'short', month:'short', day:'numeric'}) : 'Date not set';
+const short = s => fmt(s, {month:'short', day:'numeric'});
+const t12 = t => { const s = String(t || ''); if (!/^\d{1,2}:\d{2}$/.test(s)) return s; const [h, m] = s.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+const when = e => short(e.date) + (e.time ? ', ' + t12(e.time) : '');
+const maps = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+const clock = tz => { try { return new Intl.DateTimeFormat('en-US', {hour:'numeric', minute:'2-digit', timeZone: tz}).format(new Date()); } catch (e) { return ''; } };
+const money = n => { const v = Math.round(Number(n) * 100) / 100; return '$' + v.toLocaleString('en-US', {minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2}); };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9_-]/g, '');
+const clone = o => JSON.parse(JSON.stringify(o));
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const SS = { get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+const ICON = {
+  today:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  trip:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  tickets:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
+  money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/>',
+  more:'<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  pin:'<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>', back:'<path d="M15 6l-6 6 6 6"/>',
+  plane:'<path d="M2 16l20-6-20-6 4 6zM6 10h8"/>', walk:'<circle cx="13" cy="4" r="1.5"/><path d="M10 21l2-6 3 3v3M9 12l3-4 3 3 3 1M12 8l-2 5"/>',
+  taxi:'<path d="M5 17h14v-5l-2-5H7l-2 5zM5 12h14M7 20v-3M17 20v-3"/>', home:'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>',
+  train:'<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 20l-2 2M15 20l2 2"/>', bus:'<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 20v-3M16 20v-3"/>', other:'<circle cx="12" cy="12" r="3"/>'
+};
+const svg = (k, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ICON.other}</svg>`;
+const TAGS = [['var(--skys)','var(--skyi)'],['var(--lavs)','var(--lavi)'],['var(--roses)','var(--rosei)']];
+const PAL = ['var(--lav)','var(--rose)','var(--sky)'];
+const STEPBG = {plane:'var(--sky)', walk:'var(--lavs)', taxi:'var(--rose)', home:'var(--lav)', train:'var(--sky)', bus:'var(--skys)', other:'var(--lavs)'};
+const STATUS = {booked:['Booked','ok'], to_book:['To book','todo'], not_yet:['Not on sale yet','wait']};
+const COUNTRY = {FR:'France', CH:'Schweiz', IT:'Italia'};
+const LANGNAME = {FR:'French', CH:'German', IT:'Italian'};
+const PHRASE = {FR:'Pouvez-vous nous emmener à cette adresse, s’il vous plaît ?', CH:'Bitte bringen Sie uns zu dieser Adresse.', IT:'Può portarci a questo indirizzo, per favore?', US:'Please take us to this address.'};
+const VEGAN = {
+  FR:[['Je suis végane.','I’m vegan.'],['Sans lait, œufs ni viande, s’il vous plaît.','No milk, eggs or meat, please.'],['Il y a du beurre ou du fromage ?','Is there butter or cheese in it?']],
+  DE:[['Ich esse vegan.','I eat vegan.'],['Ohne Milch, Eier oder Fleisch, bitte.','No milk, eggs or meat, please.'],['Ist da Butter oder Käse drin?','Is there butter or cheese in it?']],
+  IT:[['Sono vegana.','I’m vegan.'],['Senza latte, uova o carne, per favore.','No milk, eggs or meat, please.'],['C’è burro o formaggio?','Is there butter or cheese in it?']]
+};
+const CATS = ['Food','Drinks and snacks','Groceries','Souvenirs','Taxi, metro or bus','Trains and flights','Tickets and tours','Lodging','Tips and fees'];
+const PAID = ['Venture','Reserve','Amex Gold','Cash'];
+const SPENDERS = ['Jen','Charles'];
+
+// ---------- state ----------
+let S = LS.get('cache:state', null);            // last server state {me, trip, expenses, rates}
+let lastSync = LS.get('cache:at', 0);
+let netState = 'ok';                              // ok | offline | signin | error
+let outbox = LS.get('outbox', []);               // queued changes made offline
+const ui = { day: null, planB: {}, openRow: null, openStop: null, lang: 'FR', reveal: false, editing: false,
+  form: { amount: '', cur: 'EUR', cat: 'Food', other: '', paid: 'Venture', who: '' }, suppressClick: false };
+const D = () => S && S.trip ? S.trip.data : null;
+const canEdit = () => !!(S && S.me && S.me.role === 'editor');
+const saveOutbox = () => LS.set('outbox', outbox);
+const today = () => ymd(new Date());
+
+// ---------- server ----------
+async function api(path, opts = {}) {
+  let r;
+  try { r = await fetch('/api/' + path, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, redirect: 'follow', ...opts }); }
+  catch (e) { throw Object.assign(new Error('network'), { net: true }); }
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw Object.assign(new Error('signin'), { signin: true });
+  const b = await r.json();
+  if (r.status === 401) throw Object.assign(new Error('signin'), { signin: true });
+  if (!r.ok) throw Object.assign(new Error(b.error || 'Something went wrong'), { status: r.status, body: b });
+  return b;
+}
+
+function applyOps(data, ops) {
+  for (const o of ops) {
+    const parent = o.p.slice(0, -1).reduce((a, k) => a == null ? a : a[k], data);
+    const key = o.p[o.p.length - 1];
+    if (parent == null) continue;
+    if (o.t === 'set') parent[key] = o.v;
+    else if (o.t === 'ins') { if (!Array.isArray(parent[key])) parent[key] = []; parent[key].splice(Math.min(o.i, parent[key].length), 0, o.v); }
+    else if (o.t === 'del') { if (Array.isArray(parent[key])) parent[key].splice(o.i, 1); }
+  }
+  return data;
+}
+
+let flushing = false;
+async function flush() {
+  if (flushing || !outbox.length) return;
+  flushing = true;
+  try {
+    while (outbox.length) {
+      const job = outbox[0];
+      try {
+        if (job.kind === 'trip') {
+          let attempt = 0;
+          for (;;) {
+            const fresh = await api('state');
+            S = fresh;
+            const data = applyOps(clone(fresh.trip.data), job.ops);
+            try { const r = await api('trip', { method: 'PUT', body: JSON.stringify({ data, baseVersion: fresh.trip.version, summary: job.summary, via: 'app' }) }); S.trip.data = r.data; S.trip.version = r.version; break; }
+            catch (e) { if (e.status === 409 && attempt++ < 2) continue; throw e; }
+          }
+        } else if (job.kind === 'exp') {
+          if (job.op === 'delete') await api('expenses/' + job.id, { method: 'DELETE' });
+          else await api('expenses/' + job.id, { method: 'PUT', body: JSON.stringify(job.body) });
+        }
+        outbox.shift(); saveOutbox();
+      } catch (e) {
+        if (e.net || e.signin) { netState = e.signin ? 'signin' : 'offline'; break; }
+        toast('Could not save: ' + e.message);
+        outbox.shift(); saveOutbox();
+      }
+    }
+  } finally { flushing = false; }
+}
+
+async function sync(quiet) {
+  await flush();
+  try {
+    const s = await api('state');
+    S = s; LS.set('cache:state', s); lastSync = Date.now(); LS.set('cache:at', lastSync); netState = 'ok';
+  } catch (e) { netState = e.signin ? 'signin' : (e.net ? 'offline' : 'error'); }
+  if (!quiet) render();
+}
+
+// The view shows server data plus anything still waiting to be sent.
+function viewData() {
+  const base = D();
+  if (!base) return null;
+  const jobs = outbox.filter(j => j.kind === 'trip');
+  return jobs.length ? jobs.reduce((d, j) => applyOps(d, j.ops), clone(base)) : base;
+}
+function viewExpenses() {
+  const list = (S && S.expenses ? S.expenses : []).map(e => ({ ...e }));
+  for (const j of outbox.filter(j => j.kind === 'exp')) {
+    const i = list.findIndex(e => e.id === j.id);
+    if (j.op === 'delete') { if (i >= 0) list.splice(i, 1); continue; }
+    const r = (S && S.rates) || {};
+    const rate = j.body.cur === 'USD' ? 1 : (r[j.body.cur] || null);
+    const e = { ...j.body, id: j.id, usd: rate ? Math.round(j.body.amount * rate * 100) / 100 : null, pending: true };
+    if (i >= 0) list[i] = e; else list.push(e);
+  }
+  return list;
+}
+
+function editTrip(ops, summary) {
+  outbox.push({ kind: 'trip', ops, summary }); saveOutbox();
+  render(); sync(true).then(() => { render(); if (netState === 'offline') toast('Saved on this phone. It will sync when you have signal.'); });
+}
+function saveExpense(id, body, isDelete) {
+  outbox.push(isDelete ? { kind: 'exp', op: 'delete', id } : { kind: 'exp', op: 'put', id, body }); saveOutbox();
+  render(); sync(true).then(() => render());
+}
+
+// ---------- surprises ----------
+const FX = (() => {
+  const layer = () => $('#fx');
+  const add = (html, style, anim, ms) => { const el = document.createElement('div'); el.innerHTML = html; el.setAttribute('style', style + `;animation:${anim}`); layer().appendChild(el); setTimeout(() => el.remove(), ms + 200); return el; };
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const skier = `<svg width="90" height="80" viewBox="0 0 90 80"><path d="M6 66 L84 74" stroke="#5B47A8" stroke-width="4" stroke-linecap="round"/><path d="M10 58 L80 66" stroke="#2E2A4A" stroke-width="3" stroke-linecap="round" opacity=".4"/><circle cx="46" cy="14" r="8" fill="#F7B7B2"/><path d="M38 12 q8 -10 16 0" fill="#B9DAF5"/><path d="M46 22 L44 44 L34 62 M44 44 L56 60" stroke="#2E2A4A" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M46 28 L30 38 M46 28 L62 34" stroke="#2E2A4A" stroke-width="4" stroke-linecap="round"/><path d="M28 30 L20 64 M64 28 L70 62" stroke="#5B47A8" stroke-width="2"/><path d="M40 22 h14 l-2 6 h-10z" fill="#F7B7B2"/></svg>`;
+  const plane = `<svg width="120" height="60" viewBox="0 0 120 60"><path d="M10 32 Q60 22 110 30 Q116 32 110 34 Q60 42 10 36z" fill="#FFFFFF" stroke="#2E2A4A" stroke-width="2"/><path d="M52 31 L34 8 L44 8 L72 30z M52 35 L38 54 L48 54 L72 35z" fill="#CDBEF2" stroke="#2E2A4A" stroke-width="2"/><path d="M14 32 L6 18 L16 18 L24 31z" fill="#F7B7B2" stroke="#2E2A4A" stroke-width="2"/><circle cx="96" cy="31" r="2" fill="#2E2A4A"/><circle cx="88" cy="31" r="2" fill="#2E2A4A"/><circle cx="80" cy="31" r="2" fill="#2E2A4A"/></svg>`;
+  const tix = c => `<svg width="46" height="26" viewBox="0 0 46 26"><path d="M2 2h42v7a4 4 0 0 0 0 8v7H2v-7a4 4 0 0 0 0-8z" fill="${c}" stroke="#2E2A4A" stroke-width="1.5"/><path d="M30 3v20" stroke="#2E2A4A" stroke-dasharray="2 2"/></svg>`;
+  const train = `<svg width="260" height="70" viewBox="0 0 260 70"><g stroke="#2E2A4A" stroke-width="2"><path d="M10 54 h236" /><rect x="170" y="14" width="80" height="36" rx="12" fill="#F7B7B2"/><rect x="90" y="18" width="74" height="32" rx="6" fill="#CDBEF2"/><rect x="12" y="18" width="74" height="32" rx="6" fill="#B9DAF5"/></g><g fill="#FFFFFF"><rect x="186" y="22" width="16" height="12" rx="2"/><rect x="208" y="22" width="16" height="12" rx="2"/><rect x="100" y="25" width="14" height="10" rx="2"/><rect x="122" y="25" width="14" height="10" rx="2"/><rect x="22" y="25" width="14" height="10" rx="2"/><rect x="44" y="25" width="14" height="10" rx="2"/></g><g fill="#2E2A4A"><circle cx="190" cy="54" r="6"/><circle cx="232" cy="54" r="6"/><circle cx="108" cy="54" r="5"/><circle cx="146" cy="54" r="5"/><circle cx="30" cy="54" r="5"/><circle cx="68" cy="54" r="5"/></g></svg>`;
+  const boat = `<svg width="170" height="70" viewBox="0 0 170 70"><path d="M8 40 h150 l-14 18 h-122z" fill="#FFFFFF" stroke="#2E2A4A" stroke-width="2"/><rect x="40" y="24" width="80" height="16" rx="4" fill="#B9DAF5" stroke="#2E2A4A" stroke-width="2"/><g fill="#FFFFFF" stroke="#2E2A4A"><rect x="48" y="28" width="12" height="8" rx="2"/><rect x="66" y="28" width="12" height="8" rx="2"/><rect x="84" y="28" width="12" height="8" rx="2"/><rect x="102" y="28" width="12" height="8" rx="2"/></g><path d="M0 64 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" stroke="#5B47A8" stroke-width="2" fill="none"/></svg>`;
+  const gondola = `<svg width="200" height="90" viewBox="0 0 200 90"><path d="M6 56 Q100 78 194 50 Q180 70 100 72 Q30 72 6 56z" fill="#2E2A4A"/><path d="M186 52 q10 -10 6 -22" stroke="#2E2A4A" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="138" cy="18" r="6" fill="#F7B7B2"/><path d="M132 14 h12 l-2 -4 h-8z" fill="#FFFFFF" stroke="#2E2A4A"/><path d="M138 24 v22" stroke="#2E2A4A" stroke-width="5"/><g stroke="#A83C35" stroke-width="2"><path d="M134 28 h8M134 33 h8M134 38 h8"/></g><path d="M138 30 L120 74" stroke="#5B47A8" stroke-width="3"/><path d="M0 84 q12 -6 24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0" stroke="#B9DAF5" stroke-width="3" fill="none"/></svg>`;
+  const star = c => `<svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="${c}"/></svg>`;
+  const flake = `<svg width="18" height="18" viewBox="0 0 24 24" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" style="filter:drop-shadow(0 0 1px #8fa9c9)"><path d="M12 2v20M3 7l18 10M3 17L21 7"/></svg>`;
+  const coin = c => `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#F4D58D" stroke="#B8902F" stroke-width="2"/><text x="17" y="23" text-anchor="middle" font-family="DM Sans, sans-serif" font-weight="800" font-size="16" fill="#8A6A1E">${c}</text></svg>`;
+  const drop = `<svg width="8" height="18" viewBox="0 0 8 18"><path d="M4 0 C4 6 8 10 8 13 a4 4 0 0 1 -8 0 C0 10 4 6 4 0z" fill="#8DB8E8"/></svg>`;
+  const umbrella = `<svg width="120" height="120" viewBox="0 0 120 120"><path d="M10 60 Q60 0 110 60 Q97 50 85 60 Q72 50 60 60 Q48 50 35 60 Q23 50 10 60z" fill="#F7B7B2" stroke="#2E2A4A" stroke-width="2"/><path d="M60 60 v42 q0 10 -10 8" stroke="#2E2A4A" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+  const bag = `<svg width="110" height="120" viewBox="0 0 110 120"><path d="M14 38 h82 l-6 76 h-70z" fill="#CDBEF2" stroke="#2E2A4A" stroke-width="2"/><path d="M36 38 v-10 a19 19 0 0 1 38 0 v10" stroke="#2E2A4A" stroke-width="4" fill="none"/><path d="M40 70 l15 -12 15 12 -15 22z" fill="#F7B7B2"/></svg>`;
+  const confettiBit = c => `<div style="width:9px;height:14px;border-radius:2px;background:${c}"></div>`;
+  const colors = ['#CDBEF2','#F7B7B2','#B9DAF5','#F4D58D','#9FD9B4'];
+  const rain = (n, html, dur) => { for (let i = 0; i < n; i++) add(html(i), `left:${rand(0, 96)}vw;top:0;--spin:${rand(-540, 540)}deg`, `fx-fall ${dur + rand(-0.6, 0.8)}s ${rand(0, 0.9)}s cubic-bezier(.3,.1,.6,1) both`, (dur + 2) * 1000); };
+  const effects = {
+    ski() { add(skier, 'left:0;top:0', 'fx-ski 2.6s ease-in both', 2600); for (let i = 0; i < 8; i++) { const x = 10 + i * 11, y = 8 + i * 10; add('<div style="width:26px;height:26px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1px #d9e4f2"></div>', `left:${x}vw;top:${y}vh`, `fx-puff .9s ${0.25 + i * 0.27}s ease-out both`, 3600); } },
+    tickets() { add(plane, 'left:0;top:14vh', 'fx-across-bob 2.8s ease-in-out both', 2800); rain(12, i => tix(colors[i % 3]), 3.2); },
+    train() { add(train, 'left:0;bottom:16vh', 'fx-across 2.6s cubic-bezier(.45,0,.55,1) both', 2600); },
+    boat() { add(boat, 'left:0;bottom:15vh', 'fx-across-bob 4.2s linear both', 4200); },
+    gondola() { add(gondola, 'left:0;bottom:14vh', 'fx-across-bob 4.6s linear both', 4600); },
+    stars() { for (let i = 0; i < 22; i++) add(star(['#F4D58D','#CDBEF2','#FFFFFF','#B9DAF5'][i % 4]), `left:${rand(4, 92)}vw;top:${rand(6, 80)}vh`, `fx-twinkle 1.6s ${rand(0, 1.4)}s ease-in-out both`, 3200); },
+    snow() { rain(30, () => flake, 4.2); },
+    coins() { rain(14, i => coin(['€','$','₣'][i % 3]), 2.6); },
+    bag() { add(bag, 'left:50%;top:28vh', 'fx-pop 2.2s ease-out both', 2200); },
+    rain() { add(umbrella, 'left:50%;top:30vh', 'fx-pop 2.4s ease-out both', 2400); rain(40, () => drop, 1.6); },
+    confetti() { rain(46, i => confettiBit(colors[i % colors.length]), 2.8); }
+  };
+  // A little surprise every so often, never back to back.
+  function maybe(kind, chance = 0.35) {
+    if (!effects[kind] || !LS.get('fx:on', true)) return;
+    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    const last = LS.get('fx:last', 0);
+    if (Date.now() - last < 120000 || Math.random() > chance) return;
+    LS.set('fx:last', Date.now());
+    effects[kind]();
+  }
+  return { maybe, effects };
+})();
+function fxForText(t) {
+  t = String(t || '').toLowerCase();
+  if (/\bski|sled/.test(t)) return 'ski';
+  if (/velaris|starlight|acotar/.test(t)) return 'stars';
+  if (/matterhorn|gornergrat|glacier|snow/.test(t)) return 'snow';
+  if (/gondola/.test(t)) return 'gondola';
+  if (/seine|cruise|vaporetto|boat|burano/.test(t)) return 'boat';
+  if (/train|gare|station/.test(t)) return 'train';
+  if (/flight|fly|air france|airport|cdg|plane/.test(t)) return 'tickets';
+  return null;
+}
+
+// ---------- small UI pieces ----------
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
+const stopById = (d, id) => d.stops.find(s => s.id === id);
+const stopIdx = (d, id) => d.stops.findIndex(s => s.id === id);
+function startDay(d) { const t = today(); const i = d.days.findIndex(x => x.date === t); if (i >= 0) return i; return t > d.trip.end ? d.days.length - 1 : 0; }
+function ago(ms) { if (!ms) return 'never'; const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); return h < 24 ? h + ' hr ago' : Math.round(h / 24) + ' days ago'; }
+function syncLine() {
+  const waiting = outbox.length;
+  if (netState === 'offline') return `<span class="pill todo">Offline · showing saved copy${waiting ? ' · ' + waiting + ' waiting to sync' : ''}</span>`;
+  if (netState === 'signin') return `<span class="pill todo">Sign-in expired · <a href="/" style="text-decoration:underline">sign in</a></span>`;
+  return `<span class="pill ok">${waiting ? waiting + ' waiting to sync · ' : 'Synced · '}updated ${esc(ago(lastSync))}</span>`;
+}
+const hero = (title, sub, extra) => `<header class="hero pad"><div class="blob" style="width:180px;height:180px;background:var(--rose);right:-50px;top:-40px;opacity:.85"></div><div class="blob" style="width:100px;height:100px;background:var(--sky);right:74px;top:86px;opacity:.9"></div>${extra || ''}<h1>${title}</h1>${sub ? `<p style="margin:4px 0 0;font-weight:500;max-width:72%">${sub}</p>` : ''}`;
+const simpleHead = (title, sub, c1, c2) => `<header class="pad" style="position:relative;overflow:hidden;padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:6px"><div class="blob" style="width:150px;height:150px;background:${c1};right:-45px;top:-35px"></div><div class="blob" style="width:60px;height:60px;background:${c2};right:92px;top:56px"></div><div style="position:relative"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--lavi)">${sub}</div><h1 style="font-size:40px;line-height:1">${title}</h1></div></header>`;
+const back = (href, label) => `<a class="back pad" href="#${href}">${svg('back', 18, 2.4)}${label}</a>`;
+const addBtn = (label, edit) => canEdit() ? `<button class="btn plain" data-edit="${edit}" data-tap="1" style="width:100%;border:2px dashed var(--lav);background:transparent;color:var(--lavi)">+ ${esc(label)}</button>` : '';
+const blank = v => v ? esc(v) : '<span class="empty">not added yet</span>';
+
+// ---------- views ----------
+function viewToday(d) {
+  if (ui.day == null || ui.day >= d.days.length) ui.day = startDay(d);
+  const di = ui.day, day = d.days[di], s = stopById(d, day.stop), total = d.days.length;
+  const daysTo = Math.round((pd(d.trip.start) - pd(today())) / 864e5);
+  const pre = daysTo > 0;
+  const city = day.title && !s ? day.title : (day.title ? day.title + ' · ' + s.city : (s ? s.city : 'Trip day'));
+  const extra = `<a class="sos" href="#safety" aria-label="Safety and emergency">SOS</a>
+    <div class="row"><button class="chip" data-act="countdown">${pre ? daysTo + ' days to go' : 'Day ' + (di + 1) + ' of ' + total}</button><span style="font-size:13px;font-weight:600">${esc(fmt(day.date))}</span></div>`;
+  const sub = s && s.stay ? 'Sleeping at ' + esc(s.stay.name) : (s && s.status === 'to_book' ? 'Place to stay not booked yet' : '');
+  const local = s ? clock(s.tz) : '';
+  let h = hero(esc(city), sub, extra) + `<div class="row" style="margin-top:8px"><span class="chip" style="background:var(--soft)">${esc(d.trip.homeLabel)} ${esc(clock(d.trip.homeTz))}</span>${local && s.tz !== d.trip.homeTz ? `<span class="chip" style="background:var(--soft)">${esc(s.city)} ${esc(local)}</span>` : ''}</div></header>`;
+  h += `<div class="pad"><div class="sec">`;
+  h += `<div class="row" style="justify-content:space-between"><button class="ibtn" data-act="prev" aria-label="Previous day" ${di ? '' : 'disabled style="opacity:.4"'}>${svg('back', 18, 2.4)}</button><span class="sub" style="font-weight:600">Browse days</span><button class="ibtn" data-act="next" aria-label="Next day" ${di < total - 1 ? '' : 'disabled style="opacity:.4"'}>${svg('chev', 18, 2.4)}</button></div>`;
+  if (pre) {
+    const up = d.deadlines.map((x, i) => ({ ...x, i })).filter(x => !x.done && x.date && x.date >= today()).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 3);
+    if (up.length) h += `<a class="card" href="#bookings" style="display:flex;flex-direction:column;gap:8px;background:var(--roses)"><span class="t">Before we go</span>${up.map(x => `<span style="font-size:13px"><b>${esc(short(x.date))}:</b> ${esc(x.text)}</span>`).join('')}</a>`;
+  }
+  (day.headsUp || []).forEach((t, i) => { h += `<div class="note" data-edit="headsup:${di}:${i}"><span aria-hidden="true" style="color:var(--rosei);font-weight:800">!</span><span>${esc(t)}</span></div>`; });
+  const hasB = (day.planB || []).length > 0;
+  const listName = ui.planB[di] && hasB ? 'planB' : 'plan';
+  const rows = day[listName] || [];
+  h += `<div class="row" style="justify-content:space-between"><h2 class="h2">The plan</h2>${hasB ? `<div class="seg"><button data-act="planA" aria-pressed="${listName === 'plan'}">Plan A</button><button data-act="planB" aria-pressed="${listName === 'planB'}">Plan B</button></div>` : ''}</div>`;
+  if (rows.length) {
+    h += rows.map((r, i) => {
+      const c = TAGS[i % 3], key = di + ':' + listName + ':' + i, open = ui.openRow === key;
+      const q = r.mapQuery || [r.place, r.address].filter(Boolean).join(', ') || (r.title + (s ? ' ' + s.city : ''));
+      return `<div class="box"><button class="rowbtn" data-act="row" data-key="${key}" data-edit="plan:${di}:${listName}:${i}" aria-expanded="${open}"><span class="tag" style="background:${c[0]};color:${c[1]}">${esc(r.when || 'Anytime')}</span><span class="grow"><span class="t">${esc(r.title)}</span>${r.note ? `<span class="sub" style="font-weight:600">${esc(r.note)}</span>` : ''}</span><span style="color:var(--muted);transform:rotate(${open ? 90 : 0}deg)">${svg('chev', 18, 2.4)}</span></button>${open ? `<div class="detail"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="grow"><span class="k">${esc((r.place || 'Location').toUpperCase())}</span><span style="font-size:14px;font-weight:600">${r.address ? esc(r.address) : '<span class="empty">address not added yet</span>'}</span></div><a class="btn" href="${maps(q)}">${svg('pin', 16)}Google Maps</a></div>${r.address ? `<button class="btn plain" data-driver="plan:${di}:${listName}:${i}">Show the driver</button>` : ''}</div>` : ''}</div>`;
+    }).join('');
+  } else h += `<div class="card sub">Nothing scheduled for this day yet.${s && s.doing.length ? ' Pick from the list below.' : ''}</div>`;
+  h += addBtn('Add to ' + (listName === 'planB' ? 'Plan B' : 'the plan'), `plan-new:${di}:${listName}:${rows.length}`);
+  if (s && (s.doing.length || s.maybe.length)) h += `<a class="box" href="#trip" data-act="openstop" data-stop="${esc(s.id)}"><span class="rowbtn"><span class="num" style="background:var(--lav)">${s.n}</span><span class="grow"><span class="t">Things to see in ${esc(s.city)}</span><span class="sub">${s.doing.length} planned · ${s.maybe.length} maybe</span></span>${svg('chev', 18, 2.4)}</span></a>`;
+  if (s && s.stay) h += `<a class="box" href="#stay-${esc(s.id)}"><span class="rowbtn"><span class="num" style="background:var(--lav)">${svg('home', 20)}</span><span class="grow"><span class="t">Tonight: ${esc(s.stay.name)}</span><span class="sub">Show the driver · Wi-Fi · door code</span></span>${svg('chev', 18, 2.4)}</span></a>`;
+  const nt = d.tickets.find(t => t.date && t.date > day.date);
+  if (nt) h += `<div class="ticket"><div class="notch" style="top:-9px"></div><div class="notch" style="bottom:-9px"></div><div class="grow" style="padding:12px 16px"><span class="eyebrow">UP NEXT · ${esc(fmt(nt.date).toUpperCase())}</span><span class="disp" style="font-size:19px;font-weight:800">${esc(nt.title)}</span><span style="font-size:13px;font-weight:600">${esc(nt.time ? t12(nt.time) || nt.time : (STATUS[nt.status] || STATUS.to_book)[0])}</span></div><a class="stub" href="#tickets">${svg('tickets', 24)}Tickets</a></div>`;
+  return h + `</div><p class="foot">${syncLine()}</p></div>`;
+}
+
+function sightsHtml(s, si) {
+  const grp = (label, key, cls) => { const arr = s[key] || []; if (!arr.length && !canEdit()) return ''; return `<div><div class="lbl">${label}</div><div class="sights ${cls}">${arr.map((x, i) => `<a href="${maps(x + ' ' + s.city)}" data-edit="sight:${si}:${key}:${i}" data-fx="${esc(x)}">${esc(x)}</a>`).join('')}${canEdit() ? `<button class="sights" data-edit="sight-new:${si}:${key}" data-tap="1" style="font-size:13px;font-weight:700;padding:7px 11px;border-radius:999px;border:1px dashed var(--lav);color:var(--lavi)">+ Add</button>` : ''}</div></div>`; };
+  return grp('Doing', 'doing', '') + grp('Maybe', 'maybe', 'maybe') + grp('Skipping', 'skip', 'skip');
+}
+function legsHtml(s, si) {
+  const legs = s.legs || [];
+  let h = '';
+  if (!legs.length) h += `<span class="sub" style="background:var(--bg);border-radius:12px;padding:10px 12px">Door-to-door steps fill in once the hotel and trains are booked.</span>`;
+  legs.forEach((g, li) => {
+    h += `<div><div class="k" style="color:var(--lavi);margin:6px 0 8px" data-edit="leg:${si}:${li}">${esc((g.label || '').toUpperCase())}</div>`;
+    h += (g.steps || []).map((p, pi) => `<div class="step" data-edit="step:${si}:${li}:${pi}" data-fx="${esc(p.title)}"><div class="rail"><div class="dot" style="background:${STEPBG[p.kind] || STEPBG.other}">${svg(p.kind, 18)}</div>${pi < g.steps.length - 1 ? '<div class="line"></div>' : ''}</div><div class="grow" style="padding-bottom:12px"><span class="t" style="font-size:14px;padding-top:6px">${esc(p.title)}</span>${p.note ? `<span class="sub">${esc(p.note)}</span>` : ''}${p.address ? `<span class="sub" style="color:var(--ink)">${esc(p.address)}</span>` : ''}<div class="row" style="margin-top:4px">${p.driver ? `<button class="btn" style="min-height:36px" data-driver="step:${si}:${li}:${pi}">Show the driver</button>` : ''}${p.address ? `<a class="btn plain" style="min-height:36px;background:var(--bg)" href="${maps(p.address)}">${svg('pin', 14)}Maps</a>` : ''}</div></div></div>`).join('');
+    if (canEdit()) h += `<button class="sub" data-edit="step-new:${si}:${li}:${(g.steps || []).length}" data-tap="1" style="font-weight:700;color:var(--lavi);min-height:36px">+ Add a step</button>`;
+    h += `</div>`;
+  });
+  if (canEdit()) h += `<button class="sub" data-edit="leg-new:${si}:${legs.length}" data-tap="1" style="font-weight:700;color:var(--lavi);min-height:36px;text-align:left">+ Add a section (like “Leaving · Sun, Mar 7”)</button>`;
+  return h;
+}
+function viewTrip(d) {
+  let h = simpleHead('The route', esc(short(d.trip.start)) + ' – ' + esc(fmt(d.trip.end, {month:'short', day:'numeric', year:'numeric'})) + ' · party of ' + d.trip.travelers.length, 'var(--sky)', 'var(--rose)');
+  h += `<div class="pad"><p class="sub" style="margin:2px 0 0">Tap a stop for every step, door to door.</p><div class="sec">`;
+  h += d.stops.map((s, i) => {
+    const [lab, cls] = STATUS[s.status] || STATUS.to_book, nights = Math.round((pd(s.end) - pd(s.start)) / 864e5), open = ui.openStop === s.id;
+    return `<div class="box"><button class="rowbtn" data-act="stop" data-stop="${esc(s.id)}" aria-expanded="${open}"><span class="num" style="background:${PAL[i % 3]}">${s.n}</span><span class="grow"><span class="t">${esc(s.city)}</span><span class="sub">${esc(short(s.start))}–${esc(fmt(s.end, {day:'numeric'}))} · ${nights} night${nights === 1 ? '' : 's'}</span></span><span class="pill ${cls}">${lab}</span><span style="color:var(--muted);transform:rotate(${open ? 90 : 0}deg)">${svg('chev', 18, 2.4)}</span></button>${open ? `<div class="list">${s.stay ? `<a href="#stay-${esc(s.id)}" class="box" style="background:var(--lavs)"><span class="rowbtn" style="min-height:48px"><span class="grow"><span class="t" style="font-size:14px">${esc(s.stay.name)}</span><span class="sub">${esc(s.stay.area || '')}</span></span>${svg('chev', 18, 2.4)}</span></a>` : `<span class="sub">${esc(s.estimate || '')}</span>${canEdit() ? `<button class="btn plain" style="background:var(--lavs)" data-edit="stay:${i}" data-tap="1">+ Add where we’re staying</button>` : ''}`}${legsHtml(s, i)}${sightsHtml(s, i)}</div>` : ''}</div>`;
+  }).join('');
+  return h + `</div><p class="foot">${syncLine()}</p></div>`;
+}
+
+function viewTickets(d) {
+  let h = simpleHead('Tickets', 'Every ticket, by day', 'var(--sky)', 'var(--lav)');
+  const groups = {};
+  d.tickets.forEach((t, i) => { const k = t.date || 'zz'; (groups[k] = groups[k] || []).push({ ...t, i }); });
+  h += `<div class="pad"><div class="sec">`;
+  Object.keys(groups).sort().forEach((k, gi) => {
+    h += `<div class="lbl" style="margin:6px 0 -4px">${k === 'zz' ? 'Date not set yet' : esc(fmt(k, {weekday:'long', month:'short', day:'numeric'}))}</div>`;
+    h += groups[k].map(t => { const [lab, cls] = STATUS[t.status] || STATUS.to_book;
+      return `<div class="card" style="display:flex;gap:12px;align-items:center" data-edit="ticket:${t.i}"><div style="width:8px;align-self:stretch;border-radius:999px;background:${PAL[gi % 3]}"></div><div class="grow"><span class="t">${esc(t.title)}</span><span class="sub">${[t.time ? (t12(t.time) || t.time) : '', t.ref ? 'Ref ' + t.ref : ''].filter(Boolean).map(esc).join(' · ')}</span>${t.where ? `<span class="sub">${esc(t.where)}</span>` : ''}</div><span class="pill ${cls}">${lab}</span></div>`; }).join('');
+  });
+  h += addBtn('Add a ticket', 'ticket-new');
+  h += `<div class="card sub">QR codes and boarding passes stay in each company’s app. This screen tells you which app and which code.</div>`;
+  return h + `</div><p class="foot">${syncLine()}</p></div>`;
+}
+
+function viewMoney(d) {
+  const list = viewExpenses();
+  const key = e => (e.date || '') + ' ' + (e.time || '');
+  const sorted = list.slice().sort((a, b) => key(a) < key(b) ? 1 : -1);
+  const total = list.reduce((a, e) => a + (Number(e.usd) || 0), 0);
+  const last = sorted[0];
+  const f = ui.form;
+  if (!f.who && S && S.me && SPENDERS.includes(S.me.name)) f.who = S.me.name;
+  let h = simpleHead('Money', 'Running total for the trip', 'var(--lav)', 'var(--rose)');
+  h += `<div class="pad"><div style="margin-top:8px">${syncLine()}</div><div class="sec">`;
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:14px 16px"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="big">${money(total)}</span><span class="sub" style="font-weight:600">${last ? 'as of ' + esc(when(last)) : 'nothing logged yet'}</span></div>${last ? `<span class="sub">Last transaction: <b style="color:var(--ink)">${esc(last.note || last.cat)}, ${last.usd != null ? money(last.usd) : esc(last.amount + ' ' + last.cur)}</b></span>` : ''}</div>`;
+  if (canEdit()) {
+    const sym = { EUR: '€', CHF: 'Fr', USD: '$' }[f.cur];
+    const r = (S && S.rates) || {};
+    const amt = parseFloat(f.amount);
+    const conv = f.cur === 'USD' ? 'Saved in dollars' : (r[f.cur] ? (isNaN(amt) ? `1 ${f.cur} ≈ $${r[f.cur].toFixed(2)} today` : `≈ ${money(amt * r[f.cur])} at today’s rate`) : 'Converted when it syncs');
+    h += `<form class="card" id="expform" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px" autocomplete="off"><span class="disp" style="font-size:18px;font-weight:800">Log an expense</span>
+      <div class="row" style="flex-wrap:nowrap"><label for="x-amt" style="position:absolute;left:-9999px">Amount</label><div style="position:relative;flex:1"><span style="position:absolute;left:12px;top:13px;font-weight:800;color:var(--lavi)">${sym}</span><input id="x-amt" class="amt" inputmode="decimal" placeholder="0.00" value="${esc(f.amount)}" style="padding-left:34px"></div><div class="seg" style="background:var(--lavs)">${['EUR','CHF','USD'].map(c => `<button type="button" data-act="cur" data-v="${c}" aria-pressed="${f.cur === c}">${c === 'EUR' ? '€' : c === 'CHF' ? 'CHF' : '$'}</button>`).join('')}</div></div>
+      <span class="sub" id="x-conv">${esc(conv)}</span>
+      <label class="field" for="x-cat">WHAT FOR<select id="x-cat">${CATS.map(c => `<option ${f.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="__other" ${f.cat === '__other' ? 'selected' : ''}>Something else (type it in)</option></select></label>
+      ${f.cat === '__other' ? `<label class="field" for="x-other">TYPE IT IN<input id="x-other" value="${esc(f.other)}" placeholder="What was it for?"></label>` : ''}
+      <div class="field">PAID WITH<div class="row">${PAID.map(p => `<button type="button" class="opt" data-act="paid" data-v="${esc(p)}" aria-pressed="${f.paid === p}">${esc(p)}</button>`).join('')}</div></div>
+      <div class="field">WHO<div class="row">${SPENDERS.map(p => `<button type="button" class="opt who" data-act="who" data-v="${esc(p)}" aria-pressed="${f.who === p}">${esc(p)}</button>`).join('')}</div></div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="sub">Date and time save on their own.</span><button class="btn rose" type="submit" style="min-width:96px">Save</button></div></form>`;
+  }
+  h += `<span class="lbl" style="margin:4px 0 -4px">${canEdit() ? 'Recent · tap one to fix it' : 'Recent'}</span>`;
+  if (!sorted.length) h += `<div class="card sub">Nothing logged yet.</div>`;
+  h += sorted.slice(0, 60).map(e => `<button class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%" ${canEdit() ? `data-edit="expense:${esc(e.id)}" data-tap="1"` : ''}><span class="grow"><span style="font-weight:700">${esc(e.cat)}${e.note ? ' · ' + esc(e.note) : ''}</span><span class="sub">${esc([when(e), e.cur !== 'USD' ? (e.cur === 'EUR' ? '€' : 'CHF ') + e.amount : '', e.paidWith, e.who, e.city].filter(Boolean).join(' · '))}</span></span>${e.pending ? '<span class="pill todo">Waiting to sync</span>' : `<span class="t" style="white-space:nowrap">${e.usd != null ? money(e.usd) : ''}</span>`}</button>`).join('');
+  return h + `</div></div>`;
+}
+
+function viewMore(d) {
+  let h = simpleHead('More', 'Handy stuff', 'var(--rose)', 'var(--sky)');
+  const cur = stopById(d, d.days[ui.day ?? startDay(d)].stop);
+  const st = cur && cur.stay ? cur : d.stops.find(s => s.stay);
+  const tiles = [['Show the driver','Address only','A','var(--lav)', st ? `data-driver="stay:${stopIdx(d, st.id)}"` : 'href="#trip"'],['Safety','112 · if we split up','!','var(--rose)','href="#safety"'],['Bookings','Codes · deadlines','#','var(--sky)','href="#bookings"'],['Journal','Best part of the day','★','var(--sky)','href="#journal"'],['Vegan near me','Opens Maps','V','var(--rose)',`href="${maps('vegan restaurant near me')}"`],['Packing','Your own checklist','✓','var(--lav)','href="#packing"']];
+  h += `<div class="pad"><div class="sec"><div class="tiles">${tiles.map(t => `<${t[4].startsWith('href') ? 'a' : 'button'} class="tile" ${t[4]} style="background:${t[3]}"><span class="glyph" aria-hidden="true">${t[2]}</span><span class="grow"><span class="t" style="font-size:14px">${t[0]}</span><span style="font-size:11px;font-weight:600">${t[1]}</span></span></${t[4].startsWith('href') ? 'a' : 'button'}>`).join('')}</div>`;
+  if (canEdit()) h += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="grow"><span class="t">Edit mode</span><span class="sub">Long-press anything to change it. Or turn this on and just tap.</span></span><button class="btn ${ui.editing ? '' : 'plain'}" data-act="editmode" aria-pressed="${ui.editing}" style="${ui.editing ? '' : 'background:var(--lavs)'}">${ui.editing ? 'On' : 'Off'}</button></div>`;
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><span class="disp" style="font-size:18px;font-weight:800">Ordering vegan</span><div class="seg" style="background:var(--lavs)">${['FR','DE','IT'].map(l => `<button data-act="lang" data-v="${l}" aria-pressed="${ui.lang === l}">${l}</button>`).join('')}</div></div>${VEGAN[ui.lang].map(p => `<div><div style="font-size:17px;font-weight:700">${esc(p[0])}</div><div class="sub">${esc(p[1])}</div></div>`).join('')}</div>`;
+  h += `<div class="card" style="background:var(--skys);display:flex;flex-direction:column;gap:6px"><span class="disp" style="font-size:18px;font-weight:800">Which card?</span>${(d.cardTips || []).map(c => `<span style="font-size:14px"><b>${esc(c.k)}:</b> ${esc(c.v)}</span>`).join('')}</div>`;
+  h += `<div class="card" style="background:var(--roses);display:flex;flex-direction:column;gap:6px"><span class="disp" style="font-size:18px;font-weight:800">Home base</span><span style="font-size:14px"><b>${esc(d.trip.homeLabel)} now:</b> ${esc(clock(d.trip.homeTz))}</span>${d.contacts.map((c, i) => /Grandma|boarding/i.test(c.label) ? `<span style="font-size:14px" data-edit="contact:${i}"><b>${esc(c.label)}:</b> ${c.phone ? `<a href="tel:${esc(c.phone)}" style="text-decoration:underline">${esc(c.phone)}</a>` : '<span class="empty">not added yet</span>'}</span>` : '').join('')}</div>`;
+  const fxOn = LS.get('fx:on', true);
+  h += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="grow"><span class="t">Little surprises</span><span class="sub">Every so often, tapping things sets off a small animation.</span></span><button class="btn" data-act="fx" aria-pressed="${fxOn}" style="${fxOn ? '' : 'background:var(--lavs)'}">${fxOn ? 'On' : 'Off'}</button></div>`;
+  if (S && S.me) h += `<p class="foot">Signed in as ${esc(S.me.name)} · ${S.me.role === 'editor' ? 'can edit' : 'view only'}${S.me.role === 'editor' ? ' · <a href="#admin" style="text-decoration:underline">Trip data</a>' : ''}<br>${syncLine()}</p>`;
+  return h + `</div></div>`;
+}
+
+function stayCtx(d, ref) {
+  const [kind, ...a] = String(ref || '').split(':');
+  if (kind === 'stay') { const s = d.stops[+a[0]]; return s && s.stay ? { name: s.stay.name, address: s.stay.address, country: s.country } : null; }
+  if (kind === 'step') { const s = d.stops[+a[0]]; const p = s && s.legs && s.legs[+a[1]] && s.legs[+a[1]].steps[+a[2]]; if (!p) return null; const isStay = /taxi to the apartment|to the hotel|to the apartment/i.test(p.title) && s.stay; return { name: isStay ? s.stay.name : (p.place || p.note || p.title), address: p.address || (isStay ? s.stay.address : ''), country: s.country }; }
+  if (kind === 'plan') { const day = d.days[+a[0]]; const r = day && day[a[1]] && day[a[1]][+a[2]]; const s = day && stopById(d, day.stop); return r ? { name: r.place || r.title, address: r.address, country: s ? s.country : 'US' } : null; }
+  return null;
+}
+function viewStay(d, id) {
+  const si = stopIdx(d, id), s = d.stops[si]; if (!s || !s.stay) return viewMore(d);
+  const y = s.stay, f = (k, v) => `<div class="card"><span class="k">${k}</span><span class="v">${v ? esc(v) : '<span class="empty" style="font-size:14px">not added yet</span>'}</span></div>`;
+  let h = back('today', 'Today') + `<div class="pad"><div class="sec" style="margin-top:4px" data-edit="stay:${si}">`;
+  h += `<div><div class="k" style="color:var(--lavi)">${esc(short(s.start))}–${esc(short(s.end)).toUpperCase()}</div><h1 style="font-size:34px;line-height:1.05">${esc(y.name)}</h1><div class="sub" style="margin-top:4px">${esc([y.address, y.area].filter(Boolean).join(' · '))}</div></div>`;
+  h += `<button data-driver="stay:${si}" style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;min-height:72px;padding:0 20px;border-radius:22px;background:var(--lav);text-align:left"><div class="blob" style="width:110px;height:110px;background:var(--rose);right:-30px;top:-40px;opacity:.85"></div><span style="position:relative;display:flex;flex-direction:column"><span class="disp" style="font-size:21px;font-weight:800">Show the driver</span><span style="font-size:12px;font-weight:600">Address only, in ${esc(LANGNAME[s.country] || 'English')} and English</span></span><span style="position:relative">${svg('chev', 22, 2.4)}</span></button>`;
+  h += `<div class="row" style="flex-wrap:nowrap"><a class="btn sky" href="${maps(y.address || y.name + ' ' + s.city)}" style="flex:1;min-height:52px">${svg('pin', 18)}Directions</a>${y.hostPhone ? `<a class="btn plain" href="tel:${esc(y.hostPhone)}" style="flex:1;min-height:52px">Call ${esc(y.hostPhone)}</a>` : ''}</div>`;
+  h += `<div class="kv">${f('CHECK-IN', y.checkIn)}${f('CHECKOUT', y.checkOut)}${f('WI-FI', y.wifi ? y.wifi + (y.wifiPass ? ' / ' + y.wifiPass : '') : '')}<button class="card" data-act="reveal" style="background:var(--roses)"><span class="k" style="color:var(--rosei)">DOOR CODE</span><span class="v">${y.doorCode ? (ui.reveal ? esc(y.doorCode) : '••••') : '<span class="empty" style="font-size:14px">not added yet</span>'}</span>${y.doorCode ? `<span class="sub">${ui.reveal ? 'Tap to hide' : 'Tap to show'}</span>` : ''}</button></div>`;
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:14px">${[['Confirmation', y.conf], ['Booked', y.booked], ['Paid', y.cost], ['Pay at the door', y.payAtDoor], ['Cancellation', y.cancel], ['Here', y.features], ['Meeting spot nearby', s.meet]].filter(x => x[1]).map(x => `<span><b>${x[0]}:</b> ${esc(x[1])}</span>`).join('')}</div>`;
+  if (canEdit()) h += `<p class="sub" style="text-align:center">Long-press anywhere here to edit the stay.</p>`;
+  return h + `</div></div>`;
+}
+function viewDriver(d) {
+  const t = SS.get('driver', null) && stayCtx(d, SS.get('driver', null));
+  if (!t) return viewMore(d);
+  const local = PHRASE[t.country] || PHRASE.US;
+  return `<div style="min-height:100svh;background:var(--lav);padding:calc(env(safe-area-inset-top,0px) + 14px) max(22px,env(safe-area-inset-right,0px)) 40px max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:24px"><button data-act="driverdone" class="back" style="margin-top:0;color:var(--ink);align-self:flex-start">${svg('back', 18, 2.4)}Done</button><div style="display:flex;flex-direction:column;gap:8px"><span class="disp" style="font-size:32px;font-weight:800;line-height:1.12">${esc(local)}</span>${local !== PHRASE.US ? `<span style="font-size:16px;font-weight:600;color:var(--lavi)">${esc(PHRASE.US)}</span>` : ''}</div><div style="background:var(--card);border-radius:26px;padding:24px 22px;display:flex;flex-direction:column;gap:8px"><span class="disp" style="font-size:34px;font-weight:800;line-height:1.08;overflow-wrap:anywhere">${esc(t.name)}</span><span style="font-size:26px;font-weight:700;line-height:1.25;overflow-wrap:anywhere">${t.address ? esc(t.address) : '<span class="empty" style="font-size:18px">Street address not added yet</span>'}</span>${COUNTRY[t.country] ? `<span style="font-size:20px;font-weight:600;color:var(--muted)">${esc(COUNTRY[t.country])}</span>` : ''}</div></div>`;
+}
+function viewSafety(d) {
+  const s = stopById(d, d.days[ui.day ?? startDay(d)].stop);
+  const ph = l => { const i = d.contacts.findIndex(x => x.label === l); const c = d.contacts[i]; return `<span data-edit="contact:${i}">${c && c.phone ? `<a href="tel:${esc(c.phone)}" style="text-decoration:underline">${esc(c.phone)}</a>` : '<span class="empty">not added</span>'}</span>`; };
+  let h = back('today', 'Today') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Safety</h1><div class="sec">`;
+  h += `<a href="tel:112" style="display:flex;gap:14px;align-items:center;background:var(--rose);border-radius:22px;padding:14px 16px"><span class="disp" style="font-size:40px;font-weight:800;line-height:1">112</span><span class="grow"><span class="t">Emergency, any of our countries</span><span style="font-size:13px;font-weight:600">France, Switzerland and Italy. Dial 112 if the button does nothing</span></span></a>`;
+  h += `<div style="position:relative;overflow:hidden;background:var(--lav);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px"><div class="blob" style="width:90px;height:90px;background:var(--sky);right:-24px;top:-24px"></div><span class="disp" style="position:relative;font-size:20px;font-weight:800">If we get separated</span><span style="position:relative;font-size:14px">Stay put if you can. Otherwise go to the meeting spot and call or text.</span><div style="position:relative;background:var(--soft);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:14px"><span ${s ? `data-edit="meet:${stopIdx(d, s.id)}"` : ''}><b>Meet at:</b> ${s && s.meet ? esc(s.meet) : '<span class="empty">spot not picked yet</span>'}</span><span><b>Sleeping at:</b> ${s && s.stay ? esc(s.stay.name + ', ' + s.city) : '<span class="empty">not booked yet</span>'}</span><span><b>Dad:</b> ${ph('Charles')}</span><span><b>Mom:</b> ${ph('Jen')}</span></div><span style="position:relative;font-size:12px;font-weight:700">Girls: screenshot this each morning</span></div>`;
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:14px"><span class="disp" style="font-size:18px;font-weight:800">Help numbers</span>${d.contacts.map((c, i) => /Embassy|insurance/i.test(c.label) ? `<span data-edit="contact:${i}"><b>${esc(c.label)}:</b> ${c.phone ? `<a href="tel:${esc(c.phone)}" style="text-decoration:underline">${esc(c.phone)}</a>` : '<span class="empty">not added</span>'}</span>` : '').join('')}</div>`;
+  h += `<div class="card" style="background:var(--skys);display:flex;flex-direction:column;gap:6px;font-size:14px"><span class="disp" style="font-size:18px;font-weight:800">Phone stolen?</span><span>1. Mark it lost in Find My from another phone</span><span>2. Change email and Claude passwords</span><span>3. File a police report. Insurance needs it</span></div>`;
+  return h + `</div></div>`;
+}
+function viewBookings(d) {
+  let h = back('more', 'More') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Bookings</h1><div class="sec"><h2 class="h2">Deadlines</h2>`;
+  const dl = d.deadlines.map((x, i) => ({ ...x, i })).sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1);
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:10px">${dl.map(x => `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;${x.done || (x.date && x.date < today()) ? 'opacity:.5' : ''}" data-edit="deadline:${x.i}"><span class="pill ${x.date ? 'wait' : 'todo'}" style="min-width:62px;text-align:center">${x.date ? esc(short(x.date)) : 'Soon'}</span><span class="${x.done ? 'done' : ''}" style="font-size:14px">${esc(x.text)}</span></div>`).join('')}</div>`;
+  h += addBtn('Add a deadline', 'deadline-new') + `<h2 class="h2">Confirmations</h2>`;
+  h += d.stops.filter(s => s.stay).map((s, i) => `<a class="box" href="#stay-${esc(s.id)}"><span class="rowbtn"><span style="width:8px;align-self:stretch;border-radius:999px;background:${PAL[i % 3]}"></span><span class="grow"><span class="t">${esc(s.stay.name)}</span><span class="sub">${esc(s.stay.conf ? s.stay.conf : 'Confirmation in ' + (s.stay.booked || 'the booking app'))}${s.stay.cancel ? ' · ' + esc(s.stay.cancel) : ''}</span></span>${svg('chev', 18, 2.4)}</span></a>`).join('');
+  h += d.tickets.filter(t => t.ref).map(t => `<div class="card"><span class="t">${esc(t.title)}</span><div class="sub">Ref ${esc(t.ref)} · ${esc(fmt(t.date))} ${esc(t12(t.time) || t.time || '')}</div></div>`).join('');
+  return h + `</div></div>`;
+}
+function viewJournal(d) {
+  let h = back('more', 'More') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Best part of the day</h1><div class="sec">`;
+  h += addBtn('Add a highlight', 'journal-new');
+  if (!d.journal.length) h += `<div class="card" style="background:var(--lavs);display:flex;flex-direction:column;gap:6px"><span class="t">Nothing here yet</span><span class="sub" style="color:var(--ink)">Each night, everyone shares one favorite moment. It shows up here by day and becomes a trip journal when you get home.</span></div>`;
+  const by = {}; d.journal.forEach((j, i) => (by[j.date] = by[j.date] || []).push({ ...j, i }));
+  Object.keys(by).sort().reverse().forEach((k, gi) => { h += `<h2 class="h2" style="font-size:18px">${esc(fmt(k, {weekday:'long', month:'short', day:'numeric'}))}</h2>` + by[k].map((j, n) => `<div class="card" style="border-left:8px solid ${PAL[(gi + n) % 3]}" data-edit="journal:${j.i}"><span class="t">${esc(j.who)}</span><div style="margin-top:2px">${esc(j.text)}</div></div>`).join(''); });
+  return h + `</div></div>`;
+}
+function viewPacking(d) {
+  let h = back('more', 'More') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Packing</h1><div class="sec"><p class="sub" style="margin:0">Checkmarks stay on your own phone, so everyone packs their own.</p>`;
+  h += (d.packing || []).map((p, i) => { const on = LS.get('pack:' + p, false); return `<label class="check" data-edit="packing:${i}"><input type="checkbox" data-pack="${esc(p)}" ${on ? 'checked' : ''}><span class="${on ? 'done' : ''}">${esc(p)}</span></label>`; }).join('');
+  if (!(d.packing || []).length) h += `<div class="card sub">No packing list yet.</div>`;
+  h += addBtn('Add an item', 'packing-new');
+  return h + `</div></div>`;
+}
+function viewAdmin(d) {
+  if (!canEdit()) return viewMore(d);
+  const appEdits = (d.changeLog || []).filter(c => c.via === 'app').slice(0, 15);
+  let h = back('more', 'More') + `<div class="pad"><h1 style="font-size:34px;margin-top:4px">Trip data</h1><div class="sec">
+  <p class="sub" style="margin:0">For Jen’s Claude: copy the current data, merge updates into it (keep the edits made in the app, listed below), paste the full result, then Save.</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px"><span class="t">Edits made in the app recently</span>${appEdits.length ? appEdits.map(c => `<span class="sub">${esc(new Date(c.at).toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))} · ${esc(c.by)} · ${esc(c.summary)}</span>`).join('') : '<span class="sub">None yet.</span>'}</div>
+  <label class="field" for="trip-json">CURRENT TRIP DATA (version ${S.trip.version})<textarea id="trip-json" readonly style="min-height:160px;font:12px/1.4 ui-monospace,monospace">${esc(JSON.stringify(D(), null, 1))}</textarea></label>
+  <button class="btn plain" id="copy-json" data-act="copyjson" style="background:var(--lavs)">Copy current data</button>
+  <label class="field" for="new-json">PASTE UPDATED TRIP DATA<textarea id="new-json" style="min-height:160px;font:12px/1.4 ui-monospace,monospace" placeholder="Paste the full updated JSON here"></textarea></label>
+  <label class="field" for="change-summary">WHAT CHANGED (ONE LINE)<input id="change-summary" placeholder="e.g. Added Rome hotel and train times"></label>
+  <div class="row"><button class="btn sky" id="check-json" data-act="checkjson">Check</button><button class="btn" id="save-json" data-act="savejson">Save for everyone</button></div>
+  <div id="admin-status" class="card" role="status" aria-live="polite">Ready.</div></div></div>`;
+  return h;
+}
+
+// ---------- edit sheet ----------
+const FIELDS = {
+  plan: [['when','When (Morning, 9:30 AM…)'],['title','What'],['note','Note'],['place','Place name'],['address','Address (for Maps and the driver card)']],
+  stay: [['name','Name'],['address','Street address'],['area','Area or neighborhood'],['checkIn','Check-in','time'],['checkOut','Checkout','time'],['wifi','Wi-Fi network'],['wifiPass','Wi-Fi password'],['doorCode','Door code'],['hostPhone','Host phone','tel'],['conf','Confirmation'],['booked','Booked through'],['cost','Paid'],['payAtDoor','Pay at the door'],['cancel','Cancellation'],['features','Good to know']],
+  step: [['kind','Type','select',['plane','train','taxi','bus','walk','home','other']],['title','Step'],['note','Note'],['address','Address'],['driver','Show a “Show the driver” button','check']],
+  ticket: [['date','Date','date'],['time','Time','time'],['title','What'],['ref','Booking reference'],['where','Where the ticket lives'],['status','Status','select',['booked','to_book','not_yet']]],
+  deadline: [['date','Date','date'],['text','What'],['done','Done','check']],
+  contact: [['label','Who'],['phone','Phone','tel']],
+  journal: [['date','Date','date'],['who','Who','select',['Jen','Charles','Jocelyn','Caitlin']],['text','Best part of the day','textarea']],
+};
+function field(k, label, type, opts, v) {
+  const id = 'f-' + k;
+  if (type === 'check') return `<label class="field ck" for="${id}"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}>${esc(label)}</label>`;
+  if (type === 'select') return `<label class="field" for="${id}">${esc(label.toUpperCase())}<select id="${id}">${opts.map(o => `<option value="${esc(o)}" ${String(v) === String(o) ? 'selected' : ''}>${esc((STATUS[o] || [o])[0])}</option>`).join('')}</select></label>`;
+  if (type === 'textarea') return `<label class="field" for="${id}">${esc(label.toUpperCase())}<textarea id="${id}">${esc(v || '')}</textarea></label>`;
+  return `<label class="field" for="${id}">${esc(label.toUpperCase())}<input id="${id}" type="${type || 'text'}" value="${esc(v ?? '')}" ${type === 'tel' ? 'inputmode="tel"' : ''}></label>`;
+}
+function readFields(defs) { const o = {}; for (const [k, , type] of defs) { const el = document.getElementById('f-' + k); if (el) o[k] = type === 'check' ? el.checked : el.value.trim(); } return o; }
+function sheet(title, body, actions) {
+  const el = $('#sheet');
+  el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="row" style="justify-content:space-between"><span class="disp" style="font-size:22px;font-weight:800">${esc(title)}</span><button class="btn plain" data-sheet="close" style="background:var(--lavs);min-height:38px">Close</button></div>${body}<div class="row" style="margin-top:4px">${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-sheet="${i}" style="${a.grow ? 'flex:1 1 100%;min-height:50px;font-size:15px' : 'flex:1 1 auto'}">${esc(a.label)}</button>`).join('')}</div>${S && S.me ? '<span class="sub" style="text-align:center">Changes show on every phone.</span>' : ''}</div>`;
+  el.hidden = false;
+  el._actions = actions;
+  const first = el.querySelector('input,select,textarea'); if (first && matchMedia('(pointer:fine)').matches) first.focus();
+}
+function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+
+function openEditor(spec) {
+  if (!canEdit()) { toast('View only. Ask Jen or Charles to change this.'); return; }
+  const d = viewData(); const [kind, ...a] = spec.split(':');
+  const A = a.map(x => /^\d+$/.test(x) ? +x : x);
+  const simple = (title, defs, path, obj, opts = {}) => {
+    sheet(title, defs.map(([k, l, t, o]) => field(k, l, t, o, obj[k])).join('') + (opts.extra || ''), [
+      { label: opts.isNew ? 'Add' : 'Save for everyone', grow: 1, run: () => { const v = { ...obj, ...readFields(defs) }; if (opts.validate && !opts.validate(v)) return false; editTrip(opts.isNew ? [{ t: 'ins', p: path.slice(0, -1), i: path[path.length - 1], v }] : [{ t: 'set', p: path, v }], (opts.isNew ? 'Added ' : 'Edited ') + (v.title || v.text || v.label || v.name || title).toString().slice(0, 60)); if (opts.after) opts.after(v); } },
+      ...(opts.isNew || opts.noDelete ? [] : [{ label: 'Delete', cls: 'danger', run: () => { if (!confirmTwice()) return false; editTrip([{ t: 'del', p: path.slice(0, -1), i: path[path.length - 1] }], 'Deleted ' + (obj.title || obj.text || obj.label || title)); } }])
+    ]);
+  };
+  if (kind === 'plan' || kind === 'plan-new') {
+    const [di, list, i] = A, isNew = kind === 'plan-new';
+    const obj = isNew ? { when: '', title: '', note: '', place: '', address: '', mapQuery: '' } : d.days[di][list][i];
+    const other = list === 'plan' ? 'planB' : 'plan';
+    const dayOpts = `<label class="field" for="f-moveday">DAY<select id="f-moveday">${d.days.map((x, j) => `<option value="${j}" ${j === di ? 'selected' : ''}>${esc(fmt(x.date))}${x.stop ? ' · ' + esc(stopById(d, x.stop).city) : ''}</option>`).join('')}</select></label><label class="field" for="f-movelist">PLAN<select id="f-movelist"><option value="plan" ${list === 'plan' ? 'selected' : ''}>Plan A</option><option value="planB" ${list === 'planB' ? 'selected' : ''}>Plan B</option></select></label>`;
+    sheet(isNew ? 'Add to the plan' : 'Edit this stop', FIELDS.plan.map(([k, l]) => field(k, l, 'text', null, obj[k])).join('') + dayOpts, [
+      { label: isNew ? 'Add' : 'Save for everyone', grow: 1, run: () => {
+        const v = { ...obj, ...readFields(FIELDS.plan) }; if (!v.title) { toast('Give it a name first.'); return false; }
+        const nd = +$('#f-moveday').value, nl = $('#f-movelist').value;
+        const ops = [];
+        if (!isNew && (nd !== di || nl !== list)) { ops.push({ t: 'del', p: ['days', di, list], i }); ops.push({ t: 'ins', p: ['days', nd, nl], i: 999, v }); }
+        else if (isNew) ops.push({ t: 'ins', p: ['days', nd, nl], i: nd === di && nl === list ? i : 999, v });
+        else ops.push({ t: 'set', p: ['days', di, list, i], v });
+        editTrip(ops, (isNew ? 'Added ' : 'Edited ') + v.title + ' (' + short(d.days[nd].date) + (nl === 'planB' ? ', Plan B' : '') + ')');
+        const fx = fxForText(v.title); if (fx) FX.maybe(fx, 0.5);
+      } },
+      ...(isNew ? [] : [{ label: 'Move to ' + (other === 'planB' ? 'Plan B' : 'Plan A'), cls: 'plain', run: () => { editTrip([{ t: 'del', p: ['days', di, list], i }, { t: 'ins', p: ['days', di, other], i: 999, v: obj }], 'Moved ' + obj.title + ' to ' + (other === 'planB' ? 'Plan B' : 'Plan A')); } },
+        { label: '+ Add after', cls: 'plain', run: () => { setTimeout(() => openEditor(`plan-new:${di}:${list}:${i + 1}`), 30); } },
+        { label: 'Delete', cls: 'danger', run: () => { if (!confirmTwice()) return false; editTrip([{ t: 'del', p: ['days', di, list], i }], 'Deleted ' + obj.title); } }])
+    ]);
+    return;
+  }
+  if (kind === 'headsup') { const [di, i] = A; const obj = { text: d.days[di].headsUp[i] }; sheet('Edit heads-up', field('text', 'Heads-up', 'textarea', null, obj.text), [{ label: 'Save for everyone', grow: 1, run: () => { const t = $('#f-text').value.trim(); editTrip([{ t: 'set', p: ['days', di, 'headsUp', i], v: t }], 'Edited a heads-up'); } }, { label: 'Delete', cls: 'danger', run: () => { editTrip([{ t: 'del', p: ['days', di, 'headsUp'], i }], 'Deleted a heads-up'); } }]); return; }
+  if (kind === 'stay') {
+    const [si] = A; const s = d.stops[si]; const obj = s.stay || { name: '', area: '', address: '' };
+    const defs = FIELDS.stay;
+    sheet(s.stay ? 'Edit the stay' : 'Add where we’re staying', defs.map(([k, l, t]) => field(k, l, t, null, obj[k])).join('') + field('meet', 'Meeting spot if we get separated', 'text', null, s.meet), [
+      { label: 'Save for everyone', grow: 1, run: () => { const v = { ...obj, ...readFields(defs) }; if (!v.name) { toast('Add a name first.'); return false; } const meet = $('#f-meet').value.trim(); editTrip([{ t: 'set', p: ['stops', si, 'stay'], v }, { t: 'set', p: ['stops', si, 'status'], v: 'booked' }, { t: 'set', p: ['stops', si, 'meet'], v: meet }], 'Updated the ' + s.city + ' stay'); FX.maybe('confetti', 0.3); } }
+    ]);
+    return;
+  }
+  if (kind === 'meet') { const [si] = A; const s = d.stops[si]; sheet('Meeting spot', field('meet', 'Meeting spot in ' + s.city, 'text', null, s.meet), [{ label: 'Save for everyone', grow: 1, run: () => { editTrip([{ t: 'set', p: ['stops', si, 'meet'], v: $('#f-meet').value.trim() }], 'Set the ' + s.city + ' meeting spot'); } }]); return; }
+  if (kind === 'step' || kind === 'step-new') { const [si, li, i] = A; const isNew = kind === 'step-new'; const obj = isNew ? { kind: 'taxi', title: '', note: '', address: '', driver: false } : d.stops[si].legs[li].steps[i]; simple(isNew ? 'Add a step' : 'Edit this step', FIELDS.step, ['stops', si, 'legs', li, 'steps', i], obj, { isNew, validate: v => v.title || (toast('Name the step first.'), false), after: v => { const fx = fxForText(v.title + ' ' + v.kind); if (fx) FX.maybe(fx, 0.5); } }); return; }
+  if (kind === 'leg' || kind === 'leg-new') { const [si, li] = A; const isNew = kind === 'leg-new'; const obj = isNew ? { label: '', steps: [] } : d.stops[si].legs[li]; simple(isNew ? 'Add a section' : 'Edit section', [['label', 'Section name (like “Getting there · Thu, Mar 4”)']], ['stops', si, 'legs', li], obj, { isNew, validate: v => v.label || (toast('Name it first.'), false) }); return; }
+  if (kind === 'sight' || kind === 'sight-new') {
+    const [si, list, i] = A; const isNew = kind === 'sight-new'; const s = d.stops[si]; const cur = isNew ? '' : s[list][i];
+    sheet(isNew ? 'Add a place in ' + s.city : 'Edit place', field('name', 'Place', 'text', null, cur) + field('list', 'List', 'select', ['doing', 'maybe', 'skip'], list).replace(/>doing</, '>Doing<').replace(/>maybe</, '>Maybe<').replace(/>skip</, '>Skipping<'), [
+      { label: isNew ? 'Add' : 'Save for everyone', grow: 1, run: () => { const n = $('#f-name').value.trim(), l = $('#f-list').value; if (!n) return false; const ops = isNew ? [] : [{ t: 'del', p: ['stops', si, list], i }]; ops.push(isNew || l !== list ? { t: 'ins', p: ['stops', si, l], i: 999, v: n } : { t: 'set', p: ['stops', si, list, i], v: n }); if (!isNew && l === list) ops.shift(); editTrip(ops, (isNew ? 'Added ' : 'Edited ') + n + ' in ' + s.city); } },
+      ...(isNew ? [] : [{ label: 'Delete', cls: 'danger', run: () => { editTrip([{ t: 'del', p: ['stops', si, list], i }], 'Removed ' + cur); } }])
+    ]); return;
+  }
+  if (kind === 'ticket' || kind === 'ticket-new') { const isNew = kind === 'ticket-new'; const i = isNew ? d.tickets.length : A[0]; const obj = isNew ? { date: '', time: '', title: '', ref: '', where: '', status: 'booked' } : d.tickets[i]; simple(isNew ? 'Add a ticket' : 'Edit ticket', FIELDS.ticket, ['tickets', i], obj, { isNew, validate: v => { v.date = v.date || null; return v.title || (toast('Name the ticket first.'), false); }, after: () => FX.maybe('tickets', 0.5) }); return; }
+  if (kind === 'deadline' || kind === 'deadline-new') { const isNew = kind === 'deadline-new'; const i = isNew ? d.deadlines.length : A[0]; const obj = isNew ? { date: '', text: '', done: false } : d.deadlines[i]; simple(isNew ? 'Add a deadline' : 'Edit deadline', FIELDS.deadline, ['deadlines', i], obj, { isNew, validate: v => { v.date = v.date || null; return v.text || (toast('Say what it is first.'), false); }, after: v => { if (v.done && !obj.done) FX.maybe('confetti', 0.6); } }); return; }
+  if (kind === 'contact') { const i = A[0]; simple('Edit contact', FIELDS.contact, ['contacts', i], d.contacts[i], { noDelete: true }); return; }
+  if (kind === 'journal' || kind === 'journal-new') { const isNew = kind === 'journal-new'; const i = isNew ? d.journal.length : A[0]; const obj = isNew ? { date: today(), who: (S.me && S.me.name) || 'Jen', text: '' } : d.journal[i]; simple(isNew ? 'Best part of today' : 'Edit highlight', FIELDS.journal, ['journal', i], obj, { isNew, validate: v => v.text || (toast('Write a line first.'), false), after: () => FX.maybe('stars', 0.5) }); return; }
+  if (kind === 'packing' || kind === 'packing-new') { const isNew = kind === 'packing-new'; const i = isNew ? (d.packing || []).length : A[0]; const cur = isNew ? '' : d.packing[i]; sheet(isNew ? 'Add to packing list' : 'Edit item', field('item', 'Item', 'text', null, cur), [{ label: isNew ? 'Add' : 'Save', grow: 1, run: () => { const v = $('#f-item').value.trim(); if (!v) return false; editTrip(isNew ? [{ t: 'ins', p: ['packing'], i, v }] : [{ t: 'set', p: ['packing', i], v }], (isNew ? 'Added ' : 'Edited ') + v + ' (packing)'); } }, ...(isNew ? [] : [{ label: 'Delete', cls: 'danger', run: () => { editTrip([{ t: 'del', p: ['packing'], i }], 'Removed ' + cur + ' (packing)'); } }])]); return; }
+  if (kind === 'expense') {
+    const id = a[0]; const e = viewExpenses().find(x => x.id === id); if (!e) return;
+    const catOpts = CATS.includes(e.cat) ? CATS : [e.cat, ...CATS];
+    sheet('Fix this expense', field('date', 'Date', 'date', null, e.date) + field('time', 'Time', 'time', null, e.time) + field('amount', 'Amount', 'text', null, e.amount) + field('cur', 'Currency', 'select', ['EUR', 'CHF', 'USD'], e.cur) + field('cat', 'What for', 'select', catOpts, e.cat) + field('note', 'Note', 'text', null, e.note) + field('paidWith', 'Paid with', 'select', PAID, e.paidWith || 'Cash') + field('who', 'Who', 'select', SPENDERS, e.who || 'Jen'), [
+      { label: 'Save for everyone', grow: 1, run: () => { const v = readFields([['date'], ['time'], ['amount'], ['cur'], ['cat'], ['note'], ['paidWith'], ['who']]); v.amount = parseFloat(String(v.amount).replace(',', '.')); if (!(v.amount > 0)) { toast('Amount needs to be a number.'); return false; } saveExpense(id, { ...v, city: e.city || '' }); } },
+      { label: 'Delete', cls: 'danger', run: () => { if (!confirmTwice()) return false; saveExpense(id, null, true); } }
+    ]); return;
+  }
+}
+let confirmAt = 0;
+function confirmTwice() { if (Date.now() - confirmAt < 4000) { confirmAt = 0; return true; } confirmAt = Date.now(); toast('Tap Delete again to confirm.'); return false; }
+
+// ---------- render ----------
+function render() {
+  const d = viewData();
+  const v = $('#view');
+  const r = (location.hash || '#today').slice(1);
+  document.body.classList.toggle('editing', ui.editing && canEdit());
+  const banner = $('#banner');
+  if (!d) {
+    v.innerHTML = netState === 'signin' ? `<div class="pad" style="padding-top:60px"><h1 style="font-size:32px">Please sign in</h1><p>Your sign-in expired. <a href="/" style="text-decoration:underline;font-weight:700">Tap here to sign in again</a>.</p></div>` : `<div class="pad" style="padding-top:60px"><h1 style="font-size:32px">${netState === 'offline' ? 'No signal yet' : 'Loading the trip…'}</h1><p class="sub">${netState === 'offline' ? 'Open the app once with signal and it will work offline after that.' : ''}</p></div>`;
+    $('#tabs').innerHTML = ''; return;
+  }
+  banner.hidden = !(ui.editing && canEdit());
+  banner.innerHTML = 'Edit mode: tap anything to change it. <button data-act="editmode">Done</button>';
+  const tab = ['today','trip','tickets','money','more'].includes(r) ? r : (r === 'safety' || r.startsWith('stay-') ? 'today' : 'more');
+  const scrollY = window.scrollY;
+  v.innerHTML = r === 'trip' ? viewTrip(d) : r === 'tickets' ? viewTickets(d) : r === 'money' ? viewMoney(d) : r === 'more' ? viewMore(d) : r === 'driver' ? viewDriver(d) : r.startsWith('stay-') ? viewStay(d, r.slice(5)) : r === 'safety' ? viewSafety(d) : r === 'bookings' ? viewBookings(d) : r === 'journal' ? viewJournal(d) : r === 'packing' ? viewPacking(d) : r === 'admin' ? viewAdmin(d) : viewToday(d);
+  window.scrollTo(0, scrollY);
+  document.querySelector('nav.tabs').hidden = r === 'driver';
+  $('#tabs').innerHTML = ['today','trip','tickets','money','more'].map(k => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${svg(k, 22)}${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
+}
+
+// ---------- events ----------
+let press = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-edit]'); if (!el || !canEdit() || el.dataset.tap) return;
+  press = { el, x: e.clientX, y: e.clientY, t: setTimeout(() => { el.classList.remove('pressing'); ui.suppressClick = true; if (navigator.vibrate) navigator.vibrate(15); openEditor(el.dataset.edit); press = null; }, 520) };
+  el.classList.add('pressing');
+});
+const cancelPress = () => { if (press) { clearTimeout(press.t); press.el.classList.remove('pressing'); press = null; } };
+document.addEventListener('pointerup', cancelPress);
+document.addEventListener('pointercancel', cancelPress);
+document.addEventListener('pointermove', e => { if (press && (Math.abs(e.clientX - press.x) > 10 || Math.abs(e.clientY - press.y) > 10)) cancelPress(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-edit]') && canEdit()) e.preventDefault(); });
+
+document.addEventListener('click', e => {
+  if (ui.suppressClick) { ui.suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  const sh = e.target.closest('[data-sheet]');
+  if (sh) { if (sh.dataset.sheet === 'close') return closeSheet(); const a = $('#sheet')._actions[+sh.dataset.sheet]; if (a && a.run() !== false) closeSheet(); return; }
+  if (e.target.id === 'sheet') return closeSheet();
+  const ed = e.target.closest('[data-edit]');
+  if (ed && (ed.dataset.tap || (ui.editing && canEdit()))) { e.preventDefault(); openEditor(ed.dataset.edit); return; }
+  const dr = e.target.closest('[data-driver]');
+  if (dr) { e.preventDefault(); SS.set('driver', dr.dataset.driver); SS.set('driverBack', location.hash || '#today'); location.hash = 'driver'; return; }
+  const fxEl = e.target.closest('[data-fx]'); if (fxEl) { const k = fxForText(fxEl.dataset.fx); if (k) FX.maybe(k); }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, d = viewData();
+  if (a === 'prev' && ui.day > 0) ui.day--;
+  else if (a === 'next' && ui.day < d.days.length - 1) ui.day++;
+  else if (a === 'planA') ui.planB[ui.day] = false;
+  else if (a === 'planB') { ui.planB[ui.day] = true; FX.maybe('rain'); }
+  else if (a === 'row') { const k = b.dataset.key; const opening = ui.openRow !== k; ui.openRow = opening ? k : null; if (opening) { const [di, l, i] = k.split(':'); const it = d.days[+di][l][+i]; const fx = it && fxForText(it.title + ' ' + (it.note || '')); if (fx) FX.maybe(fx); } }
+  else if (a === 'stop') { ui.openStop = ui.openStop === b.dataset.stop ? null : b.dataset.stop; }
+  else if (a === 'openstop') { ui.openStop = b.dataset.stop; return; }
+  else if (a === 'countdown') { FX.maybe('confetti', 0.5); return; }
+  else if (a === 'reveal') ui.reveal = !ui.reveal;
+  else if (a === 'lang') ui.lang = b.dataset.v;
+  else if (a === 'editmode') ui.editing = !ui.editing;
+  else if (a === 'fx') LS.set('fx:on', !LS.get('fx:on', true));
+  else if (a === 'cur') { ui.form.cur = b.dataset.v; }
+  else if (a === 'paid') { ui.form.paid = b.dataset.v; }
+  else if (a === 'who') { ui.form.who = b.dataset.v; }
+  else if (a === 'driverdone') { location.hash = (SS.get('driverBack', '#today') || '#today').slice(1); return; }
+  else if (a === 'copyjson') { const t = $('#trip-json'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => adminStatus('Copied.'), () => adminStatus('Select the text above and copy it.')); return; }
+  else if (a === 'checkjson') { checkJson(); return; }
+  else if (a === 'savejson') { saveJson(); return; }
+  else return;
+  render();
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'x-amt') { ui.form.amount = e.target.value; const c = $('#x-conv'); const r = (S && S.rates) || {}; const amt = parseFloat(e.target.value); if (c && ui.form.cur !== 'USD' && r[ui.form.cur]) c.textContent = isNaN(amt) ? `1 ${ui.form.cur} ≈ $${r[ui.form.cur].toFixed(2)} today` : `≈ ${money(amt * r[ui.form.cur])} at today’s rate`; }
+  if (e.target.id === 'x-other') ui.form.other = e.target.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'x-cat') { ui.form.cat = e.target.value; render(); if (ui.form.cat === '__other') setTimeout(() => { const o = $('#x-other'); if (o) o.focus(); }, 30); }
+  const p = e.target.dataset && e.target.dataset.pack; if (p != null) { LS.set('pack:' + p, e.target.checked); e.target.nextElementSibling.className = e.target.checked ? 'done' : ''; }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'expform') return;
+  e.preventDefault();
+  const f = ui.form; const amount = parseFloat(String(f.amount).replace(',', '.'));
+  if (!(amount > 0)) { toast('Type the amount first.'); return; }
+  const cat = f.cat === '__other' ? (f.other.trim() || 'Other') : f.cat;
+  if (!f.who) { toast('Tap who paid.'); return; }
+  const d = viewData(); const now = new Date(); const t = ymd(now);
+  const day = d.days.find(x => x.date === t); const s = day && stopById(d, day.stop);
+  saveExpense(uid(), { date: t, time: hm(now), amount, cur: f.cur, cat, note: '', paidWith: f.paid, who: f.who, city: s ? s.city : '' });
+  ui.form.amount = ''; ui.form.other = '';
+  toast('Saved ' + ({ EUR: '€', CHF: 'CHF ', USD: '$' }[f.cur]) + amount);
+  FX.maybe(cat === 'Souvenirs' ? 'bag' : 'coins');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+function adminStatus(m) { const s = $('#admin-status'); if (s) s.textContent = m; }
+function parseNew() { try { const o = JSON.parse($('#new-json').value); if (!o || !Array.isArray(o.days) || !Array.isArray(o.stops)) throw new Error('It needs days and stops.'); return o; } catch (err) { adminStatus('That isn’t valid trip data: ' + err.message); return null; } }
+function checkJson() { const o = parseNew(); if (!o) return; const cur = D(); const changed = Object.keys({ ...cur, ...o }).filter(k => k !== 'changeLog' && JSON.stringify(cur[k]) !== JSON.stringify(o[k])); adminStatus(`Looks good: ${o.days.length} days, ${o.stops.length} stops. Changed sections: ${changed.length ? changed.join(', ') : 'none'}.`); }
+async function saveJson() {
+  const o = parseNew(); if (!o) return;
+  adminStatus('Saving…');
+  try { o.changeLog = D().changeLog || []; const r = await api('trip', { method: 'PUT', body: JSON.stringify({ data: o, baseVersion: S.trip.version, summary: ($('#change-summary').value || 'Updated from Claude').slice(0, 200), via: 'claude' }) }); S.trip.data = r.data; S.trip.version = r.version; LS.set('cache:state', S); adminStatus('Saved. Version ' + r.version + '. Everyone will see it within a minute.'); $('#trip-json').value = JSON.stringify(r.data, null, 1); }
+  catch (err) { if (err.status === 409) { await sync(true); adminStatus('Someone changed the trip in the app while you were working. Copy the current data again, merge, and save.'); render(); } else adminStatus('Not saved: ' + (err.net ? 'no connection.' : err.message)); }
+}
+
+window.addEventListener('hashchange', () => { closeSheet(); ui.reveal = false; render(); window.scrollTo(0, 0); if (location.hash === '#tickets') FX.maybe('tickets', 0.3); });
+window.addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+setInterval(() => { if (!document.hidden && $('#sheet').hidden && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) sync(); }, 30000);
+render();
+sync();
+}

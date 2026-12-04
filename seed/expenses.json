@@ -1,0 +1,54 @@
+[
+ {
+  "id": "seed-flight-fees",
+  "date": "2026-12-03",
+  "time": "",
+  "amount": 637.6,
+  "cur": "USD",
+  "usd": 637.6,
+  "cat": "Trains and flights",
+  "note": "Flight to Paris taxes and fees",
+  "paidWith": "Reserve",
+  "who": "Jen",
+  "city": ""
+ },
+ {
+  "id": "seed-paris-apt",
+  "date": "2026-12-03",
+  "time": "",
+  "amount": 576.97,
+  "cur": "USD",
+  "usd": 576.97,
+  "cat": "Lodging",
+  "note": "Paris apartment",
+  "paidWith": "Venture",
+  "who": "",
+  "city": "Paris"
+ },
+ {
+  "id": "seed-zermatt-apt",
+  "date": "2026-12-03",
+  "time": "",
+  "amount": 598,
+  "cur": "USD",
+  "usd": 598,
+  "cat": "Lodging",
+  "note": "Zermatt apartment (about)",
+  "paidWith": "Venture",
+  "who": "",
+  "city": "Zermatt"
+ },
+ {
+  "id": "seed-venice-hotel",
+  "date": "2026-12-03",
+  "time": "",
+  "amount": 534.58,
+  "cur": "USD",
+  "usd": 534.58,
+  "cat": "Lodging",
+  "note": "Venice hotel",
+  "paidWith": "Reserve",
+  "who": "Jen",
+  "city": "Venice"
+ }
+]
