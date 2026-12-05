@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: the app files are cached, and the
 // last trip data the phone saw is served when the network is down.
-const CACHE = 'trip-v5';
+const CACHE = 'trip-v6';
 const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,4 +21,25 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match('/index.html')))
   );
+});
+
+// Family "I'm lost" alerts. The push carries no data; the phone asks the app who sent it.
+self.addEventListener('push', e => {
+  e.waitUntil((async () => {
+    let title = 'Family alert', body = 'Someone in the family needs help. Tap to open the app.', tag = 'lost';
+    try {
+      const r = await fetch('/api/alerts/latest', { credentials: 'include', cache: 'no-store' });
+      const a = ((await r.json()).alerts || [])[0];
+      if (a) { title = a.by + ' is lost and needs help'; body = [a.note ? '“' + a.note + '”' : '', a.lat != null ? 'Tap to see where they are.' : 'Tap to open the app.'].filter(Boolean).join(' '); tag = a.id; }
+    } catch (err) {}
+    await self.registration.showNotification(title, { body, tag, renotify: true, requireInteraction: true, vibrate: [400, 150, 400, 150, 800], icon: '/icon-192.png', badge: '/icon-192.png', data: { url: '/#safety' } });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (list.length) { const c = list[0]; try { await c.navigate('/#safety'); } catch (err) {} return c.focus(); }
+    return self.clients.openWindow('/#safety');
+  })());
 });

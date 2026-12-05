@@ -452,6 +452,7 @@ function viewSafety(d) {
   h += `<div style="position:relative;overflow:hidden;background:var(--lav);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px"><div class="blob" style="width:90px;height:90px;background:var(--sky);right:-24px;top:-24px"></div><div class="row" style="position:relative;justify-content:space-between;flex-wrap:nowrap"><span class="disp" style="font-size:20px;font-weight:800">If we get separated</span>${editBtn('safety-meet')}</div><span style="position:relative;font-size:14px">Stay put if you can. Otherwise go to the meeting spot and call or text.</span><div style="position:relative;background:var(--soft);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:14px"><span><b>Meet in ${esc(s.city)}:</b> ${s.meet ? esc(s.meet) : '<span class="empty">spot not picked yet</span>'}</span><span><b>Sleeping at:</b> ${s.stay ? esc(s.stay.name) : '<span class="empty">not booked yet</span>'}</span><span><b>Dad:</b> ${phoneLink(contactVal(d, 'Charles'))}</span><span><b>Mom:</b> ${phoneLink(contactVal(d, 'Jen'))}</span></div></div>`;
   h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:14px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="disp" style="font-size:18px;font-weight:800">Help numbers</span>${editBtn('safety-help', 'var(--lavs)')}</div>${HELP_LABELS.map(l => `<span><b>${esc(l)}:</b> ${phoneLink(contactVal(d, l))}</span>`).join('')}</div>`;
   h += `<div class="card" style="background:var(--skys);display:flex;flex-direction:column;gap:6px;font-size:14px"><span class="disp" style="font-size:18px;font-weight:800">Phone stolen?</span><span>1. Mark it lost in Find My from another phone</span><span>2. Change email and Claude passwords</span><span>3. File a police report. Insurance needs it</span></div>`;
+  h += lostHtml();
   return h + `</div></div>`;
 }
 // Saves a set of contact values by label, adding any that don't exist yet.
@@ -616,6 +617,94 @@ function openEditor(spec) {
 let confirmAt = 0;
 function confirmTwice() { if (Date.now() - confirmAt < 4000) { confirmAt = 0; return true; } confirmAt = Date.now(); toast('Tap Delete again to confirm.'); return false; }
 
+// ---------- "I'm lost" alerts ----------
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => pushSupported() && Notification.permission === 'granted' && LS.get('push:on', false);
+const timeOf = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const myAlerts = () => ((S && S.alerts) || []).filter(a => S.me && a.byEmail === S.me.email);
+const otherAlerts = () => ((S && S.alerts) || []).filter(a => !(S.me && a.byEmail === S.me.email));
+function lostHtml() {
+  let h = `<button class="lostbtn" data-act="lost"><span class="disp">I’m lost</span><span>Alert everyone in the family</span></button>`;
+  let status;
+  if (pushOn()) status = `<span class="t">Alerts are on for this phone ✓</span><span class="sub">If someone presses the button, this phone gets a notification even when the app is closed.</span>`;
+  else if (isIOS() && !isInstalled()) status = `<span class="t">Turn on alerts for this phone</span><span class="sub" style="color:var(--ink)">On iPhone this only works from the Home Screen app. Tap Share, then Add to Home Screen, open the app from there, come back to this screen and tap the button below.</span>`;
+  else if (!pushSupported()) status = `<span class="t">This phone can’t get alerts</span><span class="sub" style="color:var(--ink)">The browser doesn’t support notifications. Alerts still show inside the app when it’s open.</span>`;
+  else if (Notification.permission === 'denied') status = `<span class="t">Notifications are blocked</span><span class="sub" style="color:var(--ink)">Turn on notifications for this app in your phone’s Settings, then tap the button below.</span>`;
+  else status = `<span class="t">Turn on alerts for this phone</span><span class="sub" style="color:var(--ink)">So this phone buzzes if someone in the family presses the button. Everyone should do this once.</span>`;
+  h += `<div class="card" style="background:var(--lavs);display:flex;flex-direction:column;gap:6px">${status}${pushOn() ? '' : `<button class="btn" data-act="pushon" style="margin-top:4px">Turn on alerts</button>`}${ui.pushWho ? `<span class="sub">Alerts on for: ${ui.pushWho.length ? esc(ui.pushWho.join(', ')) : 'nobody yet'}</span>` : ''}</div>`;
+  if (!ui.pushWhoAt || Date.now() - ui.pushWhoAt > 60000) { ui.pushWhoAt = Date.now(); api('push/status').then(r => { const was = JSON.stringify(ui.pushWho); ui.pushWho = r.emails; if (was !== JSON.stringify(r.emails) && location.hash === '#safety') render(); }).catch(() => {}); }
+  return h;
+}
+const b64ToU8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0));
+async function enablePush(quiet) {
+  if (!pushSupported()) { if (!quiet) toast(isIOS() ? 'Add the app to your Home Screen first, then open it from there.' : 'This browser can’t get notifications.'); return; }
+  try {
+    const perm = quiet ? Notification.permission : await Notification.requestPermission();
+    if (perm !== 'granted') { if (!quiet) toast('Notifications were not allowed. You can turn them on in Settings.'); render(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { const { key } = await api('push/key'); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) }); }
+    await api('push/subscribe', { method: 'POST', body: JSON.stringify(sub) });
+    LS.set('push:on', true); ui.pushWhoAt = 0;
+    if (!quiet) { toast('Alerts are on for this phone.'); render(); }
+  } catch (e) { if (!quiet) toast(e.net ? 'No signal. Try again when you have data.' : 'Could not turn on alerts: ' + e.message); }
+}
+function openLost() {
+  sheet('Alert everyone?', `<p style="margin:0;font-size:15px">Every other phone in the family gets an alert that you’re lost. Then stay where you are if it’s safe.</p>${field('lostnote', 'Where are you? (optional)', 'text')}<label class="check"><input type="checkbox" id="lost-loc" checked><span>Share where I am on a map</span></label>`, [
+    { label: 'Send alert', cls: 'rose', grow: true, run: () => { sendAlert(($('#f-lostnote') || {}).value || '', ($('#lost-loc') || {}).checked); } }
+  ]);
+}
+function getLoc() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    const t = setTimeout(() => res(null), 9000);
+    navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); }, () => { clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+async function sendAlert(note, share) {
+  toast('Sending alert…');
+  const body = { note: String(note).trim().slice(0, 200), ...(share ? (await getLoc()) || {} : {}) };
+  try {
+    const r = await api('alert', { method: 'POST', body: JSON.stringify(body) });
+    S.alerts = [r.alert, ...((S.alerts || []).filter(a => a.id !== r.alert.id))]; LS.set('alert:pending', null);
+    toast('Alert sent. Stay where you are if it’s safe.'); render();
+  } catch (e) {
+    if (e.net) { LS.set('alert:pending', body); toast('No signal. It will send the moment you get signal. Call or text if you can.'); }
+    else toast('Alert not sent: ' + e.message + '. Call or text instead.');
+    render();
+  }
+}
+async function clearAlert(id) {
+  try { const r = await api('alert/' + id + '/clear', { method: 'POST', body: '{}' }); S.alerts = r.alerts; toast('Cleared for everyone.'); }
+  catch (e) { toast(e.net ? 'No signal. Try again in a moment.' : e.message); }
+  render();
+}
+function renderAlerts() {
+  const el = $('#alert'); if (!el) return;
+  const pending = LS.get('alert:pending', null);
+  const others = otherAlerts(), mine = myAlerts();
+  let h = '';
+  for (const a of others) {
+    const map = a.lat != null ? `<a class="abtn" href="${maps(a.lat + ',' + a.lng)}" target="_blank" rel="noopener">Where they are</a>` : '';
+    h += `<div class="alertcard"><b class="disp" style="font-size:19px">${esc(a.by)} is lost and needs help</b><span>Sent at ${esc(timeOf(a.at))}${a.note ? ': “' + esc(a.note) + '”' : ''}${a.lat != null && a.acc ? ` · location within about ${esc(a.acc)} m` : ''}</span><span class="row" style="gap:8px">${map}<button class="abtn" data-act="alertclear" data-id="${esc(a.id)}">Found them</button></span></div>`;
+  }
+  for (const a of mine) h += `<div class="alertcard mine"><b>You sent an alert at ${esc(timeOf(a.at))}.</b><span>The family has been told. Stay put if it’s safe.</span><span class="row"><button class="abtn" data-act="alertclear" data-id="${esc(a.id)}">I found everyone</button></span></div>`;
+  if (pending) h += `<div class="alertcard mine"><b>Your alert is waiting for signal.</b><span>It sends the moment the phone connects. Call or text if you can.</span></div>`;
+  el.innerHTML = h; el.hidden = !h;
+  // Buzz once for each new alert from someone else.
+  const seen = LS.get('alert:seen', []);
+  const fresh = others.filter(a => !seen.includes(a.id));
+  if (fresh.length) { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 800]); LS.set('alert:seen', [...seen, ...fresh.map(a => a.id)].slice(-50)); }
+}
+async function pollAlerts() {
+  if (document.hidden || !S) return;
+  const pending = LS.get('alert:pending', null);
+  if (pending) { try { const r = await api('alert', { method: 'POST', body: JSON.stringify(pending) }); LS.set('alert:pending', null); S.alerts = [r.alert, ...(S.alerts || [])]; toast('Your alert was sent.'); } catch (e) {} }
+  try { const r = await api('alerts/latest'); if (JSON.stringify(r.alerts) !== JSON.stringify(S.alerts || [])) { S.alerts = r.alerts; renderAlerts(); } } catch (e) {}
+}
+
 // ---------- render ----------
 function render() {
   const d = viewData();
@@ -627,6 +716,7 @@ function render() {
     v.innerHTML = netState === 'signin' ? `<div class="pad" style="padding-top:60px"><h1 style="font-size:32px">Please sign in</h1><p>Your sign-in expired. <a href="/" style="text-decoration:underline;font-weight:700">Tap here to sign in again</a>.</p></div>` : `<div class="pad" style="padding-top:60px"><h1 style="font-size:32px">${netState === 'offline' ? 'No signal yet' : 'Loading the trip…'}</h1><p class="sub">${netState === 'offline' ? 'Open the app once with signal and it will work offline after that.' : ''}</p></div>`;
     $('#tabs').innerHTML = ''; return;
   }
+  renderAlerts();
   banner.hidden = !(ui.editing && canEdit());
   banner.innerHTML = 'Edit mode: tap anything to change it. <button data-act="editmode">Done</button>';
   const tab = ['today','trip','tickets','money','more'].includes(r) ? r : (r === 'safety' || r.startsWith('stay-') ? 'today' : 'more');
@@ -669,6 +759,9 @@ document.addEventListener('click', e => {
   else if (a === 'row') { const k = b.dataset.key; const opening = ui.openRow !== k; ui.openRow = opening ? k : null; if (opening) { const [di, l, i] = k.split(':'); const it = d.days[+di][l][+i]; const fx = it && fxForText(it.title + ' ' + (it.note || '')); if (fx) FX.maybe(fx); } }
   else if (a === 'stop') { const opening = ui.openStop !== b.dataset.stop; ui.openStop = opening ? b.dataset.stop : null; if (opening && FX_CITY[b.dataset.stop]) FX.maybe(FX_CITY[b.dataset.stop]); }
   else if (a === 'openstop') { ui.openStop = b.dataset.stop; return; }
+  else if (a === 'lost') { openLost(); return; }
+  else if (a === 'pushon') { enablePush(); return; }
+  else if (a === 'alertclear') { clearAlert(b.dataset.id); return; }
   else if (a === 'countdown') { FX.maybe('confetti', 0.5); return; }
   else if (a === 'reveal') ui.reveal = !ui.reveal;
   else if (a === 'lang') ui.lang = b.dataset.v;
@@ -722,6 +815,8 @@ window.addEventListener('hashchange', () => { closeSheet(); ui.reveal = false; r
 window.addEventListener('online', () => sync());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 setInterval(() => { if (!document.hidden && $('#sheet').hidden && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) sync(); }, 30000);
+setInterval(pollAlerts, 12000);
+window.addEventListener('online', pollAlerts);
 render();
-sync();
+sync().then(() => { if (pushOn()) enablePush(true); pollAlerts(); });
 }

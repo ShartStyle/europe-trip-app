@@ -97,3 +97,14 @@ nav.tabs a[aria-current=page]{background:var(--lav);color:var(--ink);font-weight
 @keyframes fx-rise{0%{transform:translate(0,0) rotate(-8deg);opacity:0}10%{opacity:1}50%{transform:translate(4vw,-55vh) rotate(8deg)}90%{opacity:1}100%{transform:translate(-2vw,-118vh) rotate(-6deg);opacity:0}}
 @keyframes fx-up{0%{transform:translate(-50%,110%)}25%,75%{transform:translate(-50%,0)}100%{transform:translate(-50%,110%)}}
 @media (prefers-reduced-motion:reduce){#fx{display:none}}
+/* "I'm lost" button and family alerts */
+.lostbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin-top:6px;padding:20px 16px;border-radius:26px;border:0;background:linear-gradient(135deg,#E9574C,#C2347A);color:#fff;font:700 15px/1.2 'DM Sans',sans-serif;box-shadow:0 10px 26px -10px rgba(194,52,122,.7);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lostbtn .disp{font-size:30px;font-weight:800}
+.lostbtn:active{transform:scale(.98)}
+#alert{position:sticky;top:0;z-index:25;display:flex;flex-direction:column;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;background:var(--bg)}
+.alertcard{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:20px;background:linear-gradient(135deg,#E9574C,#C2347A);color:#fff;font-size:14px;animation:alertpulse 1.6s ease-in-out infinite}
+.alertcard.mine{background:var(--lav);color:var(--ink);animation:none}
+.abtn{background:#fff;color:#A0244F;border:0;border-radius:999px;padding:9px 14px;font:800 14px 'DM Sans',sans-serif;cursor:pointer}
+.alertcard.mine .abtn{color:var(--lavi)}
+@keyframes alertpulse{0%,100%{box-shadow:0 0 0 0 rgba(233,87,76,.55)}50%{box-shadow:0 0 0 8px rgba(233,87,76,0)}}
+@media (prefers-reduced-motion:reduce){.alertcard{animation:none}}

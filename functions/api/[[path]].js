@@ -13,7 +13,9 @@ async function init(db) {
   if (!ready) ready = (async () => {
     await db.batch([
       db.prepare('CREATE TABLE IF NOT EXISTS docs (key TEXT PRIMARY KEY, json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT, updated_by TEXT)'),
-      db.prepare('CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, date TEXT, time TEXT, amount REAL, cur TEXT, usd REAL, rate REAL, cat TEXT, note TEXT, paid_with TEXT, who TEXT, city TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, deleted INTEGER NOT NULL DEFAULT 0)')
+      db.prepare('CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, date TEXT, time TEXT, amount REAL, cur TEXT, usd REAL, rate REAL, cat TEXT, note TEXT, paid_with TEXT, who TEXT, city TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, deleted INTEGER NOT NULL DEFAULT 0)'),
+      db.prepare('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, json TEXT NOT NULL, email TEXT, created_at TEXT)'),
+      db.prepare('CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, by_email TEXT, by_name TEXT, at TEXT, lat REAL, lng REAL, acc REAL, note TEXT, cleared_at TEXT, cleared_by TEXT)')
     ]);
     const has = await db.prepare("SELECT key FROM docs WHERE key = 'trip'").first();
     if (!has) {
@@ -96,6 +98,39 @@ function cleanExpense(b) {
 }
 const rowOut = r => ({ id: r.id, date: r.date, time: r.time, amount: r.amount, cur: r.cur, usd: r.usd, rate: r.rate, cat: r.cat, note: r.note, paidWith: r.paid_with, who: r.who, city: r.city, createdBy: r.created_by, updatedAt: r.updated_at });
 
+// ---- "I'm lost" alerts: Web Push with no payload (the phone fetches the alert itself) ----
+const b64uEnc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function vapid(db) {
+  const row = await db.prepare("SELECT json FROM docs WHERE key = 'vapid'").first();
+  if (row) return JSON.parse(row.json);
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const v = { pub: b64uEnc(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+  await db.prepare("INSERT OR IGNORE INTO docs (key, json, version, updated_at, updated_by) VALUES ('vapid', ?, 1, ?, 'setup')").bind(JSON.stringify(v), now()).run();
+  return JSON.parse((await db.prepare("SELECT json FROM docs WHERE key = 'vapid'").first()).json);
+}
+async function vapidAuth(v, endpoint) {
+  const enc = o => b64uEnc(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:jen.ronni.white@gmail.com' });
+  const key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned));
+  return `vapid t=${unsigned}.${b64uEnc(sig)}, k=${v.pub}`;
+}
+async function pushAll(db, exceptEmail) {
+  const v = await vapid(db);
+  const subs = (await db.prepare('SELECT endpoint, email FROM push_subs').all()).results.filter(s => s.email !== exceptEmail);
+  let sent = 0;
+  await Promise.all(subs.map(async s => {
+    try {
+      const r = await fetch(s.endpoint, { method: 'POST', headers: { TTL: '21600', Urgency: 'high', Authorization: await vapidAuth(v, s.endpoint), 'Content-Length': '0' } });
+      if (r.status === 404 || r.status === 410) await db.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(s.endpoint).run();
+      else if (r.ok) sent++;
+    } catch (e) {}
+  }));
+  return { tried: subs.length, sent };
+}
+const alertOut = a => ({ id: a.id, byEmail: a.by_email, by: a.by_name, at: a.at, lat: a.lat, lng: a.lng, acc: a.acc, note: a.note, clearedAt: a.cleared_at, clearedBy: a.cleared_by });
+const activeAlerts = async db => (await db.prepare('SELECT * FROM alerts WHERE cleared_at IS NULL AND at > ? ORDER BY at DESC').bind(new Date(Date.now() - 6 * 3600e3).toISOString()).all()).results.map(alertOut);
+
 export async function onRequest(ctx) {
   const { request, env, params } = ctx;
   if (!env.DB) return json({ error: 'The database is not connected yet. See the setup steps (D1 binding named DB).' }, 500);
@@ -112,9 +147,42 @@ export async function onRequest(ctx) {
     if (path === 'state' && method === 'GET') {
       const t = await db.prepare("SELECT json, version, updated_at, updated_by FROM docs WHERE key = 'trip'").first();
       const ex = await db.prepare('SELECT * FROM expenses WHERE deleted = 0 ORDER BY date, time').all();
-      return json({ me, trip: { data: JSON.parse(t.json), version: t.version, updatedAt: t.updated_at, updatedBy: t.updated_by }, expenses: ex.results.map(rowOut), rates: await rates(db), serverTime: now() });
+      return json({ me, trip: { data: JSON.parse(t.json), version: t.version, updatedAt: t.updated_at, updatedBy: t.updated_by }, expenses: ex.results.map(rowOut), rates: await rates(db), alerts: await activeAlerts(db), serverTime: now() });
     }
     if (path === 'rates' && method === 'GET') return json(await rates(db));
+
+    // Alerts are open to everyone in the family, girls included.
+    if (path === 'push/key' && method === 'GET') return json({ key: (await vapid(db)).pub });
+    if (path === 'push/subscribe' && method === 'POST') {
+      const sub = await request.json();
+      if (!sub || !/^https:\/\//.test(String(sub.endpoint || ''))) return json({ error: 'That phone did not give a valid subscription.' }, 400);
+      await db.prepare('INSERT INTO push_subs (endpoint, json, email, created_at) VALUES (?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET json = excluded.json, email = excluded.email').bind(sub.endpoint, JSON.stringify(sub), me.email, now()).run();
+      return json({ ok: true });
+    }
+    if (path === 'push/unsubscribe' && method === 'POST') {
+      const sub = await request.json();
+      await db.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(str(sub && sub.endpoint, 1000)).run();
+      return json({ ok: true });
+    }
+    if (path === 'push/status' && method === 'GET') {
+      const rows = (await db.prepare('SELECT email FROM push_subs').all()).results;
+      return json({ emails: [...new Set(rows.map(r => r.email))].map(e => person(e, env).name) });
+    }
+    if (path === 'alert' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const num = (v, lo, hi) => { const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : null; };
+      const a = { id: crypto.randomUUID(), by_email: me.email, by_name: me.name, at: now(), lat: num(b.lat, -90, 90), lng: num(b.lng, -180, 180), acc: num(b.acc, 0, 1e6), note: str(b.note, 200), cleared_at: null, cleared_by: null };
+      await db.prepare('INSERT INTO alerts (id, by_email, by_name, at, lat, lng, acc, note) VALUES (?,?,?,?,?,?,?,?)').bind(a.id, a.by_email, a.by_name, a.at, a.lat, a.lng, a.acc, a.note).run();
+      const p = pushAll(db, me.email);
+      ctx.waitUntil(p);
+      return json({ ok: true, alert: alertOut(a) });
+    }
+    const ac = path.match(/^alert\/([A-Za-z0-9-]{10,64})\/clear$/);
+    if (ac && method === 'POST') {
+      await db.prepare('UPDATE alerts SET cleared_at = ?, cleared_by = ? WHERE id = ? AND cleared_at IS NULL').bind(now(), me.name, ac[1]).run();
+      return json({ ok: true, alerts: await activeAlerts(db) });
+    }
+    if (path === 'alerts/latest' && method === 'GET') return json({ alerts: await activeAlerts(db) });
 
     if (path === 'trip' && method === 'PUT') {
       mustEdit();
