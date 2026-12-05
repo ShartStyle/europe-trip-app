@@ -17,6 +17,7 @@ async function init(db) {
       db.prepare('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, json TEXT NOT NULL, email TEXT, created_at TEXT)'),
       db.prepare('CREATE TABLE IF NOT EXISTS alerts (id TEXT PRIMARY KEY, by_email TEXT, by_name TEXT, at TEXT, lat REAL, lng REAL, acc REAL, note TEXT, cleared_at TEXT, cleared_by TEXT)')
     ]);
+    try { await db.prepare('ALTER TABLE alerts ADD COLUMN photo TEXT').run(); } catch (e) {} // already there
     const has = await db.prepare("SELECT key FROM docs WHERE key = 'trip'").first();
     if (!has) {
       const stmts = [db.prepare("INSERT INTO docs (key, json, version, updated_at, updated_by) VALUES ('trip', ?, 1, ?, 'setup')").bind(JSON.stringify(seed), now())];
@@ -128,8 +129,8 @@ async function pushAll(db, exceptEmail) {
   }));
   return { tried: subs.length, sent };
 }
-const alertOut = a => ({ id: a.id, byEmail: a.by_email, by: a.by_name, at: a.at, lat: a.lat, lng: a.lng, acc: a.acc, note: a.note, clearedAt: a.cleared_at, clearedBy: a.cleared_by });
-const activeAlerts = async db => (await db.prepare('SELECT * FROM alerts WHERE cleared_at IS NULL AND at > ? ORDER BY at DESC').bind(new Date(Date.now() - 6 * 3600e3).toISOString()).all()).results.map(alertOut);
+const alertOut = a => ({ id: a.id, hasPhoto: !!a.has_photo, byEmail: a.by_email, by: a.by_name, at: a.at, lat: a.lat, lng: a.lng, acc: a.acc, note: a.note, clearedAt: a.cleared_at, clearedBy: a.cleared_by });
+const activeAlerts = async db => (await db.prepare('SELECT id, by_email, by_name, at, lat, lng, acc, note, cleared_at, cleared_by, photo IS NOT NULL AS has_photo FROM alerts WHERE cleared_at IS NULL AND at > ? ORDER BY at DESC').bind(new Date(Date.now() - 6 * 3600e3).toISOString()).all()).results.map(alertOut);
 
 export async function onRequest(ctx) {
   const { request, env, params } = ctx;
@@ -171,16 +172,25 @@ export async function onRequest(ctx) {
     if (path === 'alert' && method === 'POST') {
       const b = await request.json().catch(() => ({}));
       const num = (v, lo, hi) => { const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : null; };
-      const a = { id: crypto.randomUUID(), by_email: me.email, by_name: me.name, at: now(), lat: num(b.lat, -90, 90), lng: num(b.lng, -180, 180), acc: num(b.acc, 0, 1e6), note: str(b.note, 200), cleared_at: null, cleared_by: null };
-      await db.prepare('INSERT INTO alerts (id, by_email, by_name, at, lat, lng, acc, note) VALUES (?,?,?,?,?,?,?,?)').bind(a.id, a.by_email, a.by_name, a.at, a.lat, a.lng, a.acc, a.note).run();
+      const photo = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(b.photo || '')) && b.photo.length < 900000 ? b.photo : null;
+      if (b.photo && !photo) return json({ error: 'That photo is too large or not a picture.' }, 400);
+      const a = { id: crypto.randomUUID(), by_email: me.email, by_name: me.name, at: now(), lat: num(b.lat, -90, 90), lng: num(b.lng, -180, 180), acc: num(b.acc, 0, 1e6), note: str(b.note, 200), cleared_at: null, cleared_by: null, has_photo: !!photo };
+      await db.prepare('INSERT INTO alerts (id, by_email, by_name, at, lat, lng, acc, note, photo) VALUES (?,?,?,?,?,?,?,?,?)').bind(a.id, a.by_email, a.by_name, a.at, a.lat, a.lng, a.acc, a.note, photo).run();
       const p = pushAll(db, me.email);
       ctx.waitUntil(p);
       return json({ ok: true, alert: alertOut(a) });
     }
     const ac = path.match(/^alert\/([A-Za-z0-9-]{10,64})\/clear$/);
     if (ac && method === 'POST') {
-      await db.prepare('UPDATE alerts SET cleared_at = ?, cleared_by = ? WHERE id = ? AND cleared_at IS NULL').bind(now(), me.name, ac[1]).run();
+      await db.prepare('UPDATE alerts SET cleared_at = ?, cleared_by = ?, photo = NULL WHERE id = ? AND cleared_at IS NULL').bind(now(), me.name, ac[1]).run();
       return json({ ok: true, alerts: await activeAlerts(db) });
+    }
+    const ap = path.match(/^alert\/([A-Za-z0-9-]{10,64})\/photo$/);
+    if (ap && method === 'GET') {
+      const r = await db.prepare('SELECT photo FROM alerts WHERE id = ?').bind(ap[1]).first();
+      if (!r || !r.photo) return json({ error: 'No photo.' }, 404);
+      const bin = Uint8Array.from(atob(r.photo.split(',')[1]), c => c.charCodeAt(0));
+      return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=21600' } });
     }
     if (path === 'alerts/latest' && method === 'GET') return json({ alerts: await activeAlerts(db) });
 

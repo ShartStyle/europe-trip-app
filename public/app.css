@@ -108,3 +108,4 @@ nav.tabs a[aria-current=page]{background:var(--lav);color:var(--ink);font-weight
 .alertcard.mine .abtn{color:var(--lavi)}
 @keyframes alertpulse{0%,100%{box-shadow:0 0 0 0 rgba(233,87,76,.55)}50%{box-shadow:0 0 0 8px rgba(233,87,76,0)}}
 @media (prefers-reduced-motion:reduce){.alertcard{animation:none}}
+.alertphoto{width:100%;max-height:220px;object-fit:cover;border-radius:14px;display:block;border:3px solid rgba(255,255,255,.85)}

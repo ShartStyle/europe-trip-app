@@ -652,9 +652,24 @@ async function enablePush(quiet) {
   } catch (e) { if (!quiet) toast(e.net ? 'No signal. Try again when you have data.' : 'Could not turn on alerts: ' + e.message); }
 }
 function openLost() {
-  sheet('Alert everyone?', `<p style="margin:0;font-size:15px">Every other phone in the family gets an alert that you’re lost. Then stay where you are if it’s safe.</p>${field('lostnote', 'Where are you? (optional)', 'text')}<label class="check"><input type="checkbox" id="lost-loc" checked><span>Share where I am on a map</span></label>`, [
-    { label: 'Send alert', cls: 'rose', grow: true, run: () => { sendAlert(($('#f-lostnote') || {}).value || '', ($('#lost-loc') || {}).checked); } }
+  ui.lostPhoto = null;
+  sheet('Alert everyone?', `<p style="margin:0;font-size:15px">Every other phone in the family gets an alert that you’re lost. Then stay where you are if it’s safe.</p>${field('lostnote', 'Where are you? (optional)', 'text')}<input type="file" id="lost-photo" accept="image/*" capture="environment" hidden><div id="lost-photo-box">${lostPhotoHtml()}</div><label class="check"><input type="checkbox" id="lost-loc" checked><span>Share where I am on a map</span></label>`, [
+    { label: 'Send alert', cls: 'rose', grow: true, run: () => { sendAlert(($('#f-lostnote') || {}).value || '', ($('#lost-loc') || {}).checked, ui.lostPhoto); } }
   ]);
+}
+function lostPhotoHtml() {
+  return ui.lostPhoto
+    ? `<div class="row" style="flex-wrap:nowrap;gap:12px;align-items:center"><img src="${ui.lostPhoto}" alt="Photo to send" style="width:84px;height:84px;object-fit:cover;border-radius:14px"><span class="grow sub" style="color:var(--ink)">This photo goes with the alert.</span><button class="btn plain" data-act="lostphoto" style="background:var(--lavs)">Retake</button></div>`
+    : `<button class="btn sky" data-act="lostphoto" style="width:100%">📷 Add a photo of where you are</button>`;
+}
+// Shrinks the photo so it sends fast on weak signal (about 1000 px, roughly 150 KB).
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); let q = 0.7, out = c.toDataURL('image/jpeg', q); while (out.length > 600000 && q > 0.3) { q -= 0.15; out = c.toDataURL('image/jpeg', q); } res(out); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read that photo.')); };
+    img.src = url;
+  });
 }
 function getLoc() {
   return new Promise(res => {
@@ -663,9 +678,9 @@ function getLoc() {
     navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); }, () => { clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
   });
 }
-async function sendAlert(note, share) {
+async function sendAlert(note, share, photo) {
   toast('Sending alert…');
-  const body = { note: String(note).trim().slice(0, 200), ...(share ? (await getLoc()) || {} : {}) };
+  const body = { note: String(note).trim().slice(0, 200), ...(photo ? { photo } : {}), ...(share ? (await getLoc()) || {} : {}) };
   try {
     const r = await api('alert', { method: 'POST', body: JSON.stringify(body) });
     S.alerts = [r.alert, ...((S.alerts || []).filter(a => a.id !== r.alert.id))]; LS.set('alert:pending', null);
@@ -688,7 +703,7 @@ function renderAlerts() {
   let h = '';
   for (const a of others) {
     const map = a.lat != null ? `<a class="abtn" href="${maps(a.lat + ',' + a.lng)}" target="_blank" rel="noopener">Where they are</a>` : '';
-    h += `<div class="alertcard"><b class="disp" style="font-size:19px">${esc(a.by)} is lost and needs help</b><span>Sent at ${esc(timeOf(a.at))}${a.note ? ': “' + esc(a.note) + '”' : ''}${a.lat != null && a.acc ? ` · location within about ${esc(a.acc)} m` : ''}</span><span class="row" style="gap:8px">${map}<button class="abtn" data-act="alertclear" data-id="${esc(a.id)}">Found them</button></span></div>`;
+    h += `<div class="alertcard"><b class="disp" style="font-size:19px">${esc(a.by)} is lost and needs help</b><span>Sent at ${esc(timeOf(a.at))}${a.note ? ': “' + esc(a.note) + '”' : ''}${a.lat != null && a.acc ? ` · location within about ${esc(a.acc)} m` : ''}</span>${a.hasPhoto ? `<a href="/api/alert/${esc(a.id)}/photo" target="_blank" rel="noopener"><img class="alertphoto" src="/api/alert/${esc(a.id)}/photo" alt="Photo from ${esc(a.by)}"></a>` : ''}<span class="row" style="gap:8px">${map}<button class="abtn" data-act="alertclear" data-id="${esc(a.id)}">Found them</button></span></div>`;
   }
   for (const a of mine) h += `<div class="alertcard mine"><b>You sent an alert at ${esc(timeOf(a.at))}.</b><span>The family has been told. Stay put if it’s safe.</span><span class="row"><button class="abtn" data-act="alertclear" data-id="${esc(a.id)}">I found everyone</button></span></div>`;
   if (pending) h += `<div class="alertcard mine"><b>Your alert is waiting for signal.</b><span>It sends the moment the phone connects. Call or text if you can.</span></div>`;
@@ -761,6 +776,7 @@ document.addEventListener('click', e => {
   else if (a === 'openstop') { ui.openStop = b.dataset.stop; return; }
   else if (a === 'lost') { openLost(); return; }
   else if (a === 'pushon') { enablePush(); return; }
+  else if (a === 'lostphoto') { const f = $('#lost-photo'); if (f) { f.value = ''; f.click(); } return; }
   else if (a === 'alertclear') { clearAlert(b.dataset.id); return; }
   else if (a === 'countdown') { FX.maybe('confetti', 0.5); return; }
   else if (a === 'reveal') ui.reveal = !ui.reveal;
@@ -782,6 +798,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'x-other') ui.form.other = e.target.value;
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'lost-photo' && e.target.files && e.target.files[0]) { shrinkPhoto(e.target.files[0]).then(d => { ui.lostPhoto = d; const box = $('#lost-photo-box'); if (box) box.innerHTML = lostPhotoHtml(); }, err => toast(err.message)); return; }
   if (e.target.id === 'x-cat') { ui.form.cat = e.target.value; render(); if (ui.form.cat === '__other') setTimeout(() => { const o = $('#x-other'); if (o) o.focus(); }, 30); }
   const p = e.target.dataset && e.target.dataset.pack; if (p != null) { LS.set('pack:' + p, e.target.checked); e.target.nextElementSibling.className = e.target.checked ? 'done' : ''; }
 });
