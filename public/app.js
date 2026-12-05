@@ -173,6 +173,32 @@ const FX = (() => {
   const confettiBit = c => `<div style="width:9px;height:14px;border-radius:2px;background:${c}"></div>`;
   const colors = ['#CDBEF2','#F7B7B2','#B9DAF5','#F4D58D','#9FD9B4'];
   const rain = (n, html, dur) => { for (let i = 0; i < n; i++) add(html(i), `left:${rand(0, 96)}vw;top:0;--spin:${rand(-540, 540)}deg`, `fx-fall ${dur + rand(-0.6, 0.8)}s ${rand(0, 0.9)}s cubic-bezier(.3,.1,.6,1) both`, (dur + 2) * 1000); };
+  // Themed sprites for the places on the trip.
+  const eiffel = `<svg width="130" height="250" viewBox="0 0 130 250"><g fill="none" stroke="#4E3F8F" stroke-width="5" stroke-linejoin="round"><path d="M65 8 L58 60 L46 120 L24 248 M65 8 L72 60 L84 120 L106 248"/><path d="M52 92 h26 M40 150 h50 M30 205 h70"/><path d="M42 248 q23 -46 46 0"/><path d="M58 60 h14"/></g><path d="M58 60 l14 60 M72 60 l-14 60 M46 120 l38 85 M84 120 l-38 85" stroke="#CDBEF2" stroke-width="2"/><circle cx="65" cy="6" r="4" fill="#F4D58D"/></svg>`;
+  const book = c => `<svg width="48" height="34" viewBox="0 0 48 34"><path d="M24 6 Q14 0 3 3 V30 Q14 27 24 32 Q34 27 45 30 V3 Q34 0 24 6z" fill="${c}" stroke="#2E2A4A" stroke-width="2"/><path d="M24 6 V32" stroke="#2E2A4A" stroke-width="2"/><path d="M8 10 h10 M8 16 h10 M30 10 h10 M30 16 h10" stroke="#FFFFFF" stroke-width="2"/></svg>`;
+  const splat = c => `<svg width="60" height="60" viewBox="0 0 60 60"><path d="M30 6 C38 6 40 16 48 14 C56 12 56 26 50 30 C58 36 50 48 42 44 C40 54 26 56 24 46 C14 52 6 42 12 34 C4 28 8 16 18 18 C18 10 24 6 30 6z" fill="${c}"/></svg>`;
+  const pigeon = `<svg width="64" height="40" viewBox="0 0 64 40"><path d="M6 24 Q20 10 40 18 Q52 14 58 20 Q50 24 44 24 Q36 36 14 32z" fill="#A7AEC2" stroke="#2E2A4A" stroke-width="1.5"/><path d="M24 20 Q30 0 44 4 Q38 14 34 20z" fill="#C9CEDB" stroke="#2E2A4A" stroke-width="1.5"/><circle cx="52" cy="19" r="1.6" fill="#2E2A4A"/><path d="M58 20 l5 1 -5 2z" fill="#E8A86B"/></svg>`;
+  const note = c => `<svg width="30" height="40" viewBox="0 0 30 40"><path d="M12 4 L28 0 V26" stroke="${c}" stroke-width="3" fill="none"/><path d="M12 4 V32" stroke="${c}" stroke-width="3"/><ellipse cx="7" cy="32" rx="7" ry="5" fill="${c}"/><ellipse cx="23" cy="26" rx="7" ry="5" fill="${c}"/></svg>`;
+  const fruit = c => `<svg width="34" height="38" viewBox="0 0 34 38"><circle cx="17" cy="22" r="14" fill="${c}" stroke="#2E2A4A" stroke-width="1.5"/><path d="M17 8 q6 -8 12 -4 q-6 6 -12 4z" fill="#5FA16B"/></svg>`;
+  const grapes = `<svg width="34" height="44" viewBox="0 0 34 44"><g fill="#8A5FB5" stroke="#2E2A4A" stroke-width="1"><circle cx="10" cy="14" r="6"/><circle cx="22" cy="14" r="6"/><circle cx="16" cy="24" r="6"/><circle cx="6" cy="24" r="5"/><circle cx="26" cy="24" r="5"/><circle cx="16" cy="34" r="6"/></g><path d="M16 8 q2 -6 8 -6" stroke="#5FA16B" stroke-width="3" fill="none"/></svg>`;
+  const croissant = `<svg width="56" height="34" viewBox="0 0 56 34"><path d="M4 26 Q10 4 28 4 Q46 4 52 26 Q42 20 36 30 Q28 22 20 30 Q14 20 4 26z" fill="#E7B66A" stroke="#9A6A2A" stroke-width="2"/><path d="M20 30 Q22 14 28 8 M36 30 Q34 14 28 8" stroke="#9A6A2A" stroke-width="1.5" fill="none"/></svg>`;
+  const pizza = `<svg width="44" height="48" viewBox="0 0 44 48"><path d="M4 6 Q22 -2 40 6 L22 46z" fill="#F4D58D" stroke="#B8902F" stroke-width="2"/><path d="M4 6 Q22 -2 40 6 L38 10 Q22 3 6 10z" fill="#D9A55B"/><circle cx="16" cy="16" r="4" fill="#D9534F"/><circle cx="27" cy="20" r="4" fill="#D9534F"/><circle cx="21" cy="30" r="3.5" fill="#D9534F"/></svg>`;
+  const gelato = c => `<svg width="34" height="54" viewBox="0 0 34 54"><path d="M6 22 L17 52 L28 22z" fill="#E7B66A" stroke="#9A6A2A" stroke-width="2"/><path d="M8 24 l18 8 M10 32 l14 -8" stroke="#9A6A2A" stroke-width="1"/><circle cx="17" cy="15" r="12" fill="${c}" stroke="#2E2A4A" stroke-width="1.5"/></svg>`;
+  const pasta = `<svg width="54" height="40" viewBox="0 0 54 40"><path d="M4 18 h46 q-2 20 -23 20 q-21 0 -23 -20z" fill="#FFFFFF" stroke="#2E2A4A" stroke-width="2"/><path d="M10 18 q6 -12 12 -2 q6 -12 12 -2 q6 -12 10 0" stroke="#E7B66A" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="20" cy="12" r="3" fill="#D9534F"/><circle cx="34" cy="13" r="3" fill="#D9534F"/></svg>`;
+  const cheese = `<svg width="54" height="38" viewBox="0 0 54 38"><path d="M4 30 L50 30 L50 14 L4 30z M4 30 V36 H50 V30" fill="#F4D58D" stroke="#B8902F" stroke-width="2"/><circle cx="34" cy="22" r="3" fill="#E0B84F"/><circle cx="42" cy="26" r="2" fill="#E0B84F"/></svg>`;
+  const skull = `<svg width="110" height="120" viewBox="0 0 110 120"><path d="M55 10 C25 10 14 34 18 58 C20 70 30 74 32 84 H78 C80 74 90 70 92 58 C96 34 85 10 55 10z" fill="#F7F4EA" stroke="#2E2A4A" stroke-width="2.5"/><ellipse cx="40" cy="56" rx="10" ry="12" fill="#2E2A4A"/><ellipse cx="70" cy="56" rx="10" ry="12" fill="#2E2A4A"/><circle cx="43" cy="53" r="3" fill="#FFFFFF"/><circle cx="73" cy="53" r="3" fill="#FFFFFF"/><path d="M50 72 l5 -8 5 8z" fill="#2E2A4A"/><path d="M38 84 v12 h34 v-12 M47 84 v12 M55 84 v12 M63 84 v12" stroke="#2E2A4A" stroke-width="2.5" fill="#F7F4EA"/><path d="M80 40 q8 -6 14 2" stroke="#F7B7B2" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+  const crown = `<svg width="120" height="90" viewBox="0 0 120 90"><path d="M10 76 L14 22 L38 48 L60 10 L82 48 L106 22 L110 76z" fill="#F4D58D" stroke="#B8902F" stroke-width="3" stroke-linejoin="round"/><rect x="10" y="70" width="100" height="12" rx="3" fill="#E0B84F" stroke="#B8902F" stroke-width="2"/><circle cx="60" cy="56" r="7" fill="#CDBEF2"/><circle cx="34" cy="60" r="5" fill="#F7B7B2"/><circle cx="86" cy="60" r="5" fill="#B9DAF5"/></svg>`;
+  const bell = `<svg width="100" height="110" viewBox="0 0 100 110"><path d="M50 8 C30 8 24 28 24 48 C24 66 16 74 10 82 H90 C84 74 76 66 76 48 C76 28 70 8 50 8z" fill="#E0B84F" stroke="#8A6A1E" stroke-width="3"/><circle cx="50" cy="92" r="9" fill="#8A6A1E"/><path d="M14 30 q-8 10 0 20 M86 30 q8 10 0 20" stroke="#CDBEF2" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+  const helmet = `<svg width="110" height="110" viewBox="0 0 110 110"><path d="M20 70 C20 36 36 22 55 22 C74 22 90 36 90 70 L80 70 L80 96 L66 96 L66 70 L44 70 L44 96 L30 96 L30 70z" fill="#E0B84F" stroke="#8A6A1E" stroke-width="3" stroke-linejoin="round"/><path d="M30 26 Q55 -4 80 26 Q55 12 30 26z" fill="#D9534F" stroke="#8A1E1E" stroke-width="2"/><path d="M55 22 V70" stroke="#8A6A1E" stroke-width="3"/></svg>`;
+  const houses = `<svg width="320" height="120" viewBox="0 0 320 120"><g stroke="#2E2A4A" stroke-width="2">${['#F7B7B2','#F4D58D','#B9DAF5','#9FD9B4','#CDBEF2','#F2A65A','#8DB8E8'].map((c, i) => `<path d="M${i * 46} 120 V${40 + (i % 3) * 12} L${i * 46 + 23} ${22 + (i % 3) * 12} L${i * 46 + 46} ${40 + (i % 3) * 12} V120z" fill="${c}"/><rect x="${i * 46 + 16}" y="${74 + (i % 2) * 6}" width="14" height="18" fill="#FFFFFF"/>`).join('')}</g></svg>`;
+  const castle = `<svg width="140" height="120" viewBox="0 0 140 120"><g fill="#CDBEF2" stroke="#2E2A4A" stroke-width="2.5"><path d="M10 118 V40 h10 v-10 h10 v10 h10 v-10 h10 v10 h10 V118z"/><path d="M60 118 V60 h20 V118z"/><path d="M80 118 V40 h10 v-10 h10 v10 h10 v-10 h10 v10 h10 V118z"/></g><path d="M64 118 V92 a6 6 0 0 1 12 0 V118z" fill="#2E2A4A"/><path d="M35 30 V6 l18 6 -18 6" fill="#F7B7B2" stroke="#2E2A4A" stroke-width="2"/></svg>`;
+  const sled = `<svg width="100" height="70" viewBox="0 0 100 70"><path d="M8 50 H82 Q94 50 94 40" stroke="#5B47A8" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="16" y="36" width="60" height="10" rx="3" fill="#F7B7B2" stroke="#2E2A4A" stroke-width="2"/><circle cx="44" cy="16" r="8" fill="#F7B7B2"/><path d="M36 14 q8 -10 16 0" fill="#B9DAF5"/><path d="M44 24 v12 M44 28 l14 6" stroke="#2E2A4A" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const bulb = c => `<svg width="30" height="39" viewBox="0 0 20 26"><rect x="6" y="0" width="8" height="6" rx="1" fill="#2E2A4A"/><circle cx="10" cy="15" r="9" fill="${c}" style="filter:drop-shadow(0 0 6px ${c})"/></svg>`;
+  const beam = `<svg width="260" height="420" viewBox="0 0 260 420"><defs><linearGradient id="fxbeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4C2" stop-opacity=".95"/><stop offset="1" stop-color="#FFF4C2" stop-opacity="0"/></linearGradient></defs><path d="M100 0 H160 L250 420 H10z" fill="url(#fxbeam)"/><circle cx="130" cy="8" r="26" fill="#FFF4C2"/></svg>`;
+  const heart = c => `<svg width="30" height="28" viewBox="0 0 30 28"><path d="M15 26 C4 18 0 12 0 7 A7 7 0 0 1 15 5 A7 7 0 0 1 30 7 C30 12 26 18 15 26z" fill="${c}"/></svg>`;
+  const rise = (n, html, dur, spread = [4, 92]) => { for (let i = 0; i < n; i++) add(html(i), `left:${rand(spread[0], spread[1])}vw;top:100vh`, `fx-rise ${dur + rand(-0.5, 0.8)}s ${rand(0, 1)}s ease-out both`, (dur + 2) * 1000); };
+  const twinkleAt = (n, html, box) => { for (let i = 0; i < n; i++) add(html(i), `left:${rand(box[0], box[1])}vw;top:${rand(box[2], box[3])}vh`, `fx-twinkle 1.5s ${rand(0, 1.3)}s ease-in-out both`, 3000); };
+  const gold = ['#F4D58D','#FFFFFF','#E0B84F'];
   const effects = {
     ski() { add(skier, 'left:0;top:0', 'fx-ski 2.6s ease-in both', 2600); for (let i = 0; i < 8; i++) { const x = 10 + i * 11, y = 8 + i * 10; add('<div style="width:26px;height:26px;border-radius:50%;background:#FFFFFF;box-shadow:0 0 0 1px #d9e4f2"></div>', `left:${x}vw;top:${y}vh`, `fx-puff .9s ${0.25 + i * 0.27}s ease-out both`, 3600); } },
     tickets() { add(plane, 'left:0;top:14vh', 'fx-across-bob 2.8s ease-in-out both', 2800); rain(12, i => tix(colors[i % 3]), 3.2); },
@@ -184,7 +210,30 @@ const FX = (() => {
     coins() { rain(14, i => coin(['€','$','₣'][i % 3]), 2.6); },
     bag() { add(bag, 'left:50%;top:28vh', 'fx-pop 2.2s ease-out both', 2200); },
     rain() { add(umbrella, 'left:50%;top:30vh', 'fx-pop 2.4s ease-out both', 2400); rain(40, () => drop, 1.6); },
-    confetti() { rain(46, i => confettiBit(colors[i % colors.length]), 2.8); }
+    confetti() { rain(46, i => confettiBit(colors[i % colors.length]), 2.8); },
+    sled() { add(sled, 'left:0;top:0', 'fx-ski 2.4s ease-in both', 2400); },
+    eiffel() { add(eiffel, 'left:50%;bottom:0', 'fx-up 3.2s ease-in-out both', 3200); twinkleAt(18, i => star(gold[i % 3]), [25, 72, 20, 70]); },
+    books() { rise(10, i => book(colors[i % colors.length]), 3.2); },
+    paint() { twinkleAt(16, i => splat(colors[i % colors.length]), [2, 86, 8, 82]); },
+    pigeons() { for (let i = 0; i < 7; i++) add(pigeon, `left:0;top:${rand(10, 70)}vh`, `fx-across-bob ${rand(2.4, 3.6)}s ${rand(0, 0.9)}s ease-in-out both`, 4800); },
+    notes() { rise(14, i => note(['#5B47A8','#A83C35','#234C75'][i % 3]), 3.4); },
+    market() { rain(16, i => fruit(['#F2A65A','#D9534F','#9FD9B4','#F4D58D'][i % 4]), 2.6); },
+    grapes() { rain(12, () => grapes, 2.6); },
+    croissant() { rain(12, () => croissant, 2.8); },
+    pizza() { rain(12, () => pizza, 2.8); },
+    gelato() { rain(12, i => gelato(['#F7B7B2','#9FD9B4','#F4D58D','#CDBEF2'][i % 4]), 2.8); },
+    pasta() { rain(12, () => pasta, 2.8); },
+    cheese() { rain(12, () => cheese, 2.8); },
+    catacombs() { add(skull, 'left:50%;top:26vh', 'fx-pop 2.4s ease-out both', 2400); twinkleAt(8, () => '<div style="width:10px;height:16px;border-radius:50% 50% 40% 40%;background:#F4D58D;box-shadow:0 0 12px #F4D58D"></div>', [10, 85, 55, 85]); },
+    versailles() { add(crown, 'left:50%;top:24vh', 'fx-pop 2.4s ease-out both', 2400); twinkleAt(20, i => star(gold[i % 3]), [6, 90, 8, 80]); },
+    bells() { add(bell, 'left:50%;top:24vh', 'fx-pop 2.4s ease-out both', 2400); rise(8, i => note(['#5B47A8','#E0B84F'][i % 2]), 2.8, [20, 75]); },
+    colosseum() { add(helmet, 'left:50%;top:24vh', 'fx-pop 2.4s ease-out both', 2400); rain(24, i => confettiBit(['#9FD9B4','#5FA16B','#E0B84F'][i % 3]), 2.6); },
+    trevi() { rise(10, i => coin(['€','€','$'][i % 3]), 2.4, [30, 65]); rain(36, () => drop, 1.8); },
+    pantheon() { add(beam, 'left:50%;top:0', 'fx-pop 2.8s ease-out both', 2800); },
+    burano() { add(houses, 'left:50%;bottom:0', 'fx-up 3s ease-in-out both', 3000); },
+    castle() { add(castle, 'left:50%;top:26vh', 'fx-pop 2.4s ease-out both', 2400); },
+    lights() { for (let i = 0; i < 12; i++) add(bulb(colors[i % colors.length]), `left:${4 + i * 8}vw;top:${8 + Math.sin(i / 1.9) * 5}vh`, `fx-twinkle 2.2s ${i * 0.08}s ease-in-out both`, 3200); },
+    hearts() { rise(14, i => heart(['#F7B7B2','#A83C35','#CDBEF2'][i % 3]), 3); }
   };
   // A little surprise every so often, never back to back.
   function maybe(kind, chance = 0.35) {
@@ -198,17 +247,26 @@ const FX = (() => {
   }
   return { maybe, effects };
 })();
+window.tripFx = FX.effects; // lets the family (or a test) play one on demand
 function fxForText(t) {
   t = String(t || '').toLowerCase();
-  if (/\bski|sled/.test(t)) return 'ski';
-  if (/velaris|starlight|acotar/.test(t)) return 'stars';
-  if (/matterhorn|gornergrat|glacier|snow/.test(t)) return 'snow';
-  if (/gondola/.test(t)) return 'gondola';
-  if (/seine|cruise|vaporetto|boat|burano/.test(t)) return 'boat';
-  if (/train|gare|station/.test(t)) return 'train';
-  if (/flight|fly|air france|airport|cdg|plane/.test(t)) return 'tickets';
+  const map = [
+    [/sled/, 'sled'], [/\bski/, 'ski'], [/velaris|acotar|starlight/, 'stars'], [/matterhorn|gornergrat|glacier/, 'snow'],
+    [/eiffel/, 'eiffel'], [/catacomb/, 'catacombs'], [/versailles/, 'versailles'], [/library|bnf|oval room|ambrosiana|angelica/, 'books'],
+    [/montmartre|brera|sistine|vatican|art museum|painting/, 'paint'], [/provins|castle|castel/, 'castle'],
+    [/notre-dame|notre dame|duomo|basilica|cathedral|st\.? peter/, 'bells'], [/colosseum|forum|gladiator|arena di|caracalla/, 'colosseum'],
+    [/arena|opera|concert/, 'notes'], [/trevi|fountain/, 'trevi'], [/pantheon/, 'pantheon'], [/burano/, 'burano'],
+    [/gondola|rialto/, 'gondola'], [/seine|cruise|vaporetto|boat|canal/, 'boat'], [/navigli|trastevere/, 'lights'],
+    [/st\.? mark|san marco|piazza navona|square/, 'pigeons'], [/erbe|market/, 'market'], [/wine|valpolicella|amarone/, 'grapes'],
+    [/juliet/, 'hearts'], [/galleria|shopping|souvenir/, 'bag'], [/pasta/, 'pasta'], [/gelato/, 'gelato'], [/pizza/, 'pizza'],
+    [/croissant|bakery|boulangerie/, 'croissant'], [/fondue|cheese|raclette/, 'cheese'],
+    [/train|gare|station/, 'train'], [/flight|fly|air france|airport|cdg|plane|land at/, 'tickets']
+  ];
+  for (const [re, k] of map) if (re.test(t)) return k;
   return null;
 }
+const FX_CITY = { paris: 'eiffel', zermatt: 'snow', milan: 'pigeons', verona: 'notes', venice: 'gondola', rome: 'colosseum', atlanta: 'tickets' };
+function fxFood(country) { return country === 'FR' ? 'croissant' : country === 'CH' ? 'cheese' : country === 'IT' ? ['pizza', 'gelato', 'pasta'][Math.floor(Math.random() * 3)] : 'coins'; }
 
 // ---------- small UI pieces ----------
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
@@ -575,7 +633,7 @@ document.addEventListener('click', e => {
   else if (a === 'planA') ui.planB[ui.day] = false;
   else if (a === 'planB') { ui.planB[ui.day] = true; FX.maybe('rain'); }
   else if (a === 'row') { const k = b.dataset.key; const opening = ui.openRow !== k; ui.openRow = opening ? k : null; if (opening) { const [di, l, i] = k.split(':'); const it = d.days[+di][l][+i]; const fx = it && fxForText(it.title + ' ' + (it.note || '')); if (fx) FX.maybe(fx); } }
-  else if (a === 'stop') { ui.openStop = ui.openStop === b.dataset.stop ? null : b.dataset.stop; }
+  else if (a === 'stop') { const opening = ui.openStop !== b.dataset.stop; ui.openStop = opening ? b.dataset.stop : null; if (opening && FX_CITY[b.dataset.stop]) FX.maybe(FX_CITY[b.dataset.stop]); }
   else if (a === 'openstop') { ui.openStop = b.dataset.stop; return; }
   else if (a === 'countdown') { FX.maybe('confetti', 0.5); return; }
   else if (a === 'reveal') ui.reveal = !ui.reveal;
@@ -612,7 +670,7 @@ document.addEventListener('submit', e => {
   saveExpense(uid(), { date: t, time: hm(now), amount, cur: f.cur, cat, note: '', paidWith: f.paid, who: f.who, city: s ? s.city : '' });
   ui.form.amount = ''; ui.form.other = '';
   toast('Saved ' + ({ EUR: '€', CHF: 'CHF ', USD: '$' }[f.cur]) + amount);
-  FX.maybe(cat === 'Souvenirs' ? 'bag' : 'coins');
+  FX.maybe(cat === 'Souvenirs' ? 'bag' : cat === 'Food' || cat === 'Drinks and snacks' ? fxFood(s ? s.country : '') : cat === 'Trains and flights' ? 'train' : 'coins');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
