@@ -438,15 +438,31 @@ function viewDriver(d) {
   const local = PHRASE[t.country] || PHRASE.US;
   return `<div style="min-height:100svh;background:var(--lav);padding:calc(env(safe-area-inset-top,0px) + 14px) max(22px,env(safe-area-inset-right,0px)) 40px max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:24px"><button data-act="driverdone" class="back" style="margin-top:0;color:var(--ink);align-self:flex-start">${svg('back', 18, 2.4)}Done</button><div style="display:flex;flex-direction:column;gap:8px"><span class="disp" style="font-size:32px;font-weight:800;line-height:1.12">${esc(local)}</span>${local !== PHRASE.US ? `<span style="font-size:16px;font-weight:600;color:var(--lavi)">${esc(PHRASE.US)}</span>` : ''}</div><div style="background:var(--card);border-radius:26px;padding:24px 22px;display:flex;flex-direction:column;gap:8px"><span class="disp" style="font-size:34px;font-weight:800;line-height:1.08;overflow-wrap:anywhere">${esc(t.name)}</span><span style="font-size:26px;font-weight:700;line-height:1.25;overflow-wrap:anywhere">${t.address ? esc(t.address) : '<span class="empty" style="font-size:18px">Street address not added yet</span>'}</span>${COUNTRY[t.country] ? `<span style="font-size:20px;font-weight:600;color:var(--muted)">${esc(COUNTRY[t.country])}</span>` : ''}</div></div>`;
 }
+// Public numbers, shown until someone saves a different one.
+const PUBLIC_PHONES = { 'U.S. Embassy Paris': '+33 1 43 12 22 22', 'U.S. Embassy Bern': '+41 31 357 70 11', 'U.S. Embassy Rome': '+39 06 46741', 'State Dept 24/7 (from abroad)': '+1 202 501 4444' };
+const HELP_LABELS = ['U.S. Embassy Paris', 'U.S. Embassy Bern', 'U.S. Embassy Rome', 'State Dept 24/7 (from abroad)', 'Travel insurance claims', 'Travel insurance policy'];
+const contactVal = (d, l) => { const c = d.contacts.find(x => x.label === l); return (c && c.phone) || PUBLIC_PHONES[l] || ''; };
+const phoneLink = v => v ? (/^[+\d][\d\s().-]{5,}$/.test(v) ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}" style="text-decoration:underline">${esc(v)}</a>` : esc(v)) : '<span class="empty">not added</span>';
+const editBtn = (spec, bg = 'var(--soft)') => canEdit() ? `<button class="btn plain" data-edit="${spec}" data-tap="1" style="position:relative;min-height:36px;background:${bg};font-size:12px">Edit</button>` : '';
 function viewSafety(d) {
-  const s = stopById(d, d.days[ui.day ?? startDay(d)].stop);
-  const ph = l => { const i = d.contacts.findIndex(x => x.label === l); const c = d.contacts[i]; return `<span data-edit="contact:${i}">${c && c.phone ? `<a href="tel:${esc(c.phone)}" style="text-decoration:underline">${esc(c.phone)}</a>` : '<span class="empty">not added</span>'}</span>`; };
+  const day = d.days[ui.day ?? startDay(d)];
+  const s = stopById(d, day.stop) || d.stops.find(x => x.start >= day.date) || d.stops[0];
   let h = back('today', 'Today') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Safety</h1><div class="sec">`;
   h += `<a href="tel:112" style="display:flex;gap:14px;align-items:center;background:var(--rose);border-radius:22px;padding:14px 16px"><span class="disp" style="font-size:40px;font-weight:800;line-height:1">112</span><span class="grow"><span class="t">Emergency, any of our countries</span><span style="font-size:13px;font-weight:600">France, Switzerland and Italy. Dial 112 if the button does nothing</span></span></a>`;
-  h += `<div style="position:relative;overflow:hidden;background:var(--lav);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px"><div class="blob" style="width:90px;height:90px;background:var(--sky);right:-24px;top:-24px"></div><span class="disp" style="position:relative;font-size:20px;font-weight:800">If we get separated</span><span style="position:relative;font-size:14px">Stay put if you can. Otherwise go to the meeting spot and call or text.</span><div style="position:relative;background:var(--soft);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:14px"><span ${s ? `data-edit="meet:${stopIdx(d, s.id)}"` : ''}><b>Meet at:</b> ${s && s.meet ? esc(s.meet) : '<span class="empty">spot not picked yet</span>'}</span><span><b>Sleeping at:</b> ${s && s.stay ? esc(s.stay.name + ', ' + s.city) : '<span class="empty">not booked yet</span>'}</span><span><b>Dad:</b> ${ph('Charles')}</span><span><b>Mom:</b> ${ph('Jen')}</span></div><span style="position:relative;font-size:12px;font-weight:700">Girls: screenshot this each morning</span></div>`;
-  h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:14px"><span class="disp" style="font-size:18px;font-weight:800">Help numbers</span>${d.contacts.map((c, i) => /Embassy|insurance/i.test(c.label) ? `<span data-edit="contact:${i}"><b>${esc(c.label)}:</b> ${c.phone ? `<a href="tel:${esc(c.phone)}" style="text-decoration:underline">${esc(c.phone)}</a>` : '<span class="empty">not added</span>'}</span>` : '').join('')}</div>`;
+  h += `<div style="position:relative;overflow:hidden;background:var(--lav);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px"><div class="blob" style="width:90px;height:90px;background:var(--sky);right:-24px;top:-24px"></div><div class="row" style="position:relative;justify-content:space-between;flex-wrap:nowrap"><span class="disp" style="font-size:20px;font-weight:800">If we get separated</span>${editBtn('safety-meet')}</div><span style="position:relative;font-size:14px">Stay put if you can. Otherwise go to the meeting spot and call or text.</span><div style="position:relative;background:var(--soft);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:14px"><span><b>Meet in ${esc(s.city)}:</b> ${s.meet ? esc(s.meet) : '<span class="empty">spot not picked yet</span>'}</span><span><b>Sleeping at:</b> ${s.stay ? esc(s.stay.name) : '<span class="empty">not booked yet</span>'}</span><span><b>Dad:</b> ${phoneLink(contactVal(d, 'Charles'))}</span><span><b>Mom:</b> ${phoneLink(contactVal(d, 'Jen'))}</span></div></div>`;
+  h += `<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:14px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="disp" style="font-size:18px;font-weight:800">Help numbers</span>${editBtn('safety-help', 'var(--lavs)')}</div>${HELP_LABELS.map(l => `<span><b>${esc(l)}:</b> ${phoneLink(contactVal(d, l))}</span>`).join('')}</div>`;
   h += `<div class="card" style="background:var(--skys);display:flex;flex-direction:column;gap:6px;font-size:14px"><span class="disp" style="font-size:18px;font-weight:800">Phone stolen?</span><span>1. Mark it lost in Find My from another phone</span><span>2. Change email and Claude passwords</span><span>3. File a police report. Insurance needs it</span></div>`;
   return h + `</div></div>`;
+}
+// Saves a set of contact values by label, adding any that don't exist yet.
+function contactOps(d, pairs) {
+  const ops = []; let next = d.contacts.length;
+  for (const [label, val] of pairs) {
+    const i = d.contacts.findIndex(c => c.label === label);
+    if (i >= 0) { if ((d.contacts[i].phone || '') !== val) ops.push({ t: 'set', p: ['contacts', i, 'phone'], v: val }); }
+    else if (val) ops.push({ t: 'ins', p: ['contacts'], i: next++, v: { label, phone: val } });
+  }
+  return ops;
 }
 function viewBookings(d) {
   let h = back('more', 'More') + `<div class="pad"><h1 style="font-size:38px;margin-top:4px">Bookings</h1><div class="sec"><h2 class="h2">Deadlines</h2>`;
@@ -567,6 +583,24 @@ function openEditor(spec) {
   }
   if (kind === 'ticket' || kind === 'ticket-new') { const isNew = kind === 'ticket-new'; const i = isNew ? d.tickets.length : A[0]; const obj = isNew ? { date: '', time: '', title: '', ref: '', where: '', status: 'booked' } : d.tickets[i]; simple(isNew ? 'Add a ticket' : 'Edit ticket', FIELDS.ticket, ['tickets', i], obj, { isNew, validate: v => { v.date = v.date || null; return v.title || (toast('Name the ticket first.'), false); }, after: () => FX.maybe('tickets', 0.5) }); return; }
   if (kind === 'deadline' || kind === 'deadline-new') { const isNew = kind === 'deadline-new'; const i = isNew ? d.deadlines.length : A[0]; const obj = isNew ? { date: '', text: '', done: false } : d.deadlines[i]; simple(isNew ? 'Add a deadline' : 'Edit deadline', FIELDS.deadline, ['deadlines', i], obj, { isNew, validate: v => { v.date = v.date || null; return v.text || (toast('Say what it is first.'), false); }, after: v => { if (v.done && !obj.done) FX.maybe('confetti', 0.6); } }); return; }
+  if (kind === 'safety-meet') {
+    const body = `<p class="sub" style="margin:0">A landmark that's easy to find, like the front of the hotel or a fountain.</p>` + d.stops.filter(x => x.id !== 'atlanta').map(x => field('meet-' + x.id, 'Meeting spot in ' + x.city, 'text', null, x.meet)).join('') + field('dad', 'Dad’s phone', 'tel', null, (d.contacts.find(c => c.label === 'Charles') || {}).phone) + field('mom', 'Mom’s phone', 'tel', null, (d.contacts.find(c => c.label === 'Jen') || {}).phone);
+    sheet('If we get separated', body, [{ label: 'Save for everyone', grow: 1, run: () => {
+      const ops = [];
+      d.stops.forEach((x, i) => { const el = document.getElementById('f-meet-' + x.id); if (el && el.value.trim() !== (x.meet || '')) ops.push({ t: 'set', p: ['stops', i, 'meet'], v: el.value.trim() }); });
+      ops.push(...contactOps(d, [['Charles', $('#f-dad').value.trim()], ['Jen', $('#f-mom').value.trim()]]));
+      if (ops.length) editTrip(ops, 'Updated meeting spots and phone numbers');
+    } }]);
+    return;
+  }
+  if (kind === 'safety-help') {
+    const body = HELP_LABELS.map((l, i) => field('help' + i, l, /policy/i.test(l) ? 'text' : 'tel', null, contactVal(d, l))).join('');
+    sheet('Help numbers', body, [{ label: 'Save for everyone', grow: 1, run: () => {
+      const ops = contactOps(d, HELP_LABELS.map((l, i) => [l, $('#f-help' + i).value.trim()]));
+      if (ops.length) editTrip(ops, 'Updated help numbers');
+    } }]);
+    return;
+  }
   if (kind === 'contact') { const i = A[0]; simple('Edit contact', FIELDS.contact, ['contacts', i], d.contacts[i], { noDelete: true }); return; }
   if (kind === 'journal' || kind === 'journal-new') { const isNew = kind === 'journal-new'; const i = isNew ? d.journal.length : A[0]; const obj = isNew ? { date: today(), who: (S.me && S.me.name) || 'Jen', text: '' } : d.journal[i]; simple(isNew ? 'Best part of today' : 'Edit highlight', FIELDS.journal, ['journal', i], obj, { isNew, validate: v => v.text || (toast('Write a line first.'), false), after: () => FX.maybe('stars', 0.5) }); return; }
   if (kind === 'packing' || kind === 'packing-new') { const isNew = kind === 'packing-new'; const i = isNew ? (d.packing || []).length : A[0]; const cur = isNew ? '' : d.packing[i]; sheet(isNew ? 'Add to packing list' : 'Edit item', field('item', 'Item', 'text', null, cur), [{ label: isNew ? 'Add' : 'Save', grow: 1, run: () => { const v = $('#f-item').value.trim(); if (!v) return false; editTrip(isNew ? [{ t: 'ins', p: ['packing'], i, v }] : [{ t: 'set', p: ['packing', i], v }], (isNew ? 'Added ' : 'Edited ') + v + ' (packing)'); } }, ...(isNew ? [] : [{ label: 'Delete', cls: 'danger', run: () => { editTrip([{ t: 'del', p: ['packing'], i }], 'Removed ' + cur + ' (packing)'); } }])]); return; }
