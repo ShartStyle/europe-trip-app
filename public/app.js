@@ -191,7 +191,8 @@ const FX = (() => {
     if (!effects[kind] || !LS.get('fx:on', true)) return;
     try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
     const last = LS.get('fx:last', 0);
-    if (Date.now() - last < 120000 || Math.random() > chance) return;
+    // Fires most of the time, but never twice within 30 seconds, so it stays a surprise.
+    if (Date.now() - last < 30000 || Math.random() > Math.min(0.85, chance * 1.9)) return;
     LS.set('fx:last', Date.now());
     effects[kind]();
   }

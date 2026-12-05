@@ -1,6 +1,6 @@
 // Keeps the app working with no signal: the app files are cached, and the
 // last trip data the phone saw is served when the network is down.
-const CACHE = 'trip-v2';
+const CACHE = 'trip-v3';
 const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', e => {
